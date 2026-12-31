@@ -1,7 +1,18 @@
 {
  "name": "charlesqin7's jinsb Source",
- "description": "jinsb tweaks by charlesqin7 — VPNIndicator turns the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected.",
+ "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on) and 2nd Plus (clock + date with Chinese weekday and lunar calendar).",
  "packages": [
+  {
+   "id": "com.charlesqin7.secondplus",
+   "name": "2nd Plus",
+   "version": "1.0.0",
+   "author": "charlesqin7",
+   "description": "在状态栏时钟下方显示日期，支持中文星期和农历。内置 2nd 的独立脚本版，带农历格式标记。 / Date under the status bar clock with Chinese weekday and lunar calendar.",
+   "section": "Status Bar",
+   "file": "packages/com.charlesqin7.secondplus-1.0.0.json",
+   "sha256": "37f01e674bc0f47a9ff3412fab8e3bbb11d320a99555a4307ec0aba3aefd4785",
+   "icon": "icons/com.charlesqin7.secondplus.png"
+  },
   {
    "id": "com.charlesqin7.vpnindicator",
    "name": "VPNIndicator",
