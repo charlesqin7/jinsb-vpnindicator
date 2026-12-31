@@ -336,8 +336,7 @@ function testInitialLightPage() {
   assert.ok(rt.state.logs.some((line) => line.includes("following the visible status bar")));
   assert.ok(rt.state.hooks.get("STUIStatusBar")?.has("setStyleAttributes:"));
   assert.ok(rt.state.hooks.get("STUIStatusBarStringView")?.has("applyStyleAttributes:"));
-  assert.ok(rt.state.hooks.get("UIWindow")?.has("setHidden:"));
-  assert.ok(rt.state.hooks.get("UIWindow")?.has("makeKeyAndVisible"));
+  assert.ok(!rt.state.hooks.has("UIWindow"), "no global UIWindow hooks");
   const decoy = rt.state.views.filter((entry) => entry.view.textValue === "↑ not the HUD ↓")[0].view;
   assert.equal(decoy.colorValue.colorName, "white", "other labels untouched");
 }
@@ -473,45 +472,21 @@ function testWindowTraversalFallback() {
   assert.equal(rt.hudLabel.colorValue.colorName, "dark", "NetHUD label found through the high-level window");
 }
 
-function testFastFollowUp() {
+function testFallbackTimer() {
   const rt = createRuntime();
-  rt.advance(1.9);
+  rt.advance(1.3);
   assert.equal(rt.hudLabel.colorValue.colorName, "dark");
-
-  // A style event at 1.9 starts the short fast-follow window. The one-second
-  // timer's next check is at 2.3; the fast follow-up must catch the change at
-  // 2.05 well before that.
-  rt.invokeHook("STUIStatusBar", "setStyleAttributes:", rt.homeBar, rt.makeStyle("white"));
-  assert.equal(rt.hudLabel.colorValue.colorName, "dark");
-  rt.advance(0.15);
+  // No style event and no window hook: only the fallback timer can notice this.
+  // Its next check is 1 s after the tick just run (2.3).
   rt.appBar.style = rt.makeStyle("white");
-  assert.equal(rt.hudLabel.colorValue.colorName, "dark", "not the fallback timer yet");
-  rt.advance(0.15);
-  assert.equal(rt.hudLabel.colorValue.colorName, "white", "fast follow-up caught the settled status bar");
-}
-
-function testWindowVisibilityHooks() {
-  const rt = createRuntime();
-  rt.advance(1.0);
   assert.equal(rt.hudLabel.colorValue.colorName, "dark");
-
-  rt.appBar.style = rt.makeStyle("white");
-  const calls = rt.invokeHook("UIWindow", "setHidden:", rt.appWindow, false);
-  assert.equal(calls, 1, "the original setHidden: is called exactly once");
-  assert.equal(rt.state.windowHiddenBaseCalls, 1);
-  assert.equal(rt.hudLabel.colorValue.colorName, "white");
-
   rt.advance(1.0);
-  rt.appBar.style = rt.makeStyle("dark");
-  const calls2 = rt.invokeHook("UIWindow", "makeKeyAndVisible", rt.appWindow);
-  assert.equal(calls2, 1, "the original makeKeyAndVisible is called exactly once");
-  assert.equal(rt.state.windowKeyBaseCalls, 1);
-  assert.equal(rt.hudLabel.colorValue.colorName, "dark");
+  assert.equal(rt.hudLabel.colorValue.colorName, "white", "one-second fallback check");
 }
 
 function testManifest() {
   assert.equal(pkg.id, "com.charlesqin7.nethudadaptive");
-  assert.equal(pkg.version, "1.0.1");
+  assert.equal(pkg.version, "1.0.2");
   assert.equal(pkg.only, "bar");
   const mode = pkg.prefs.find((row) => row.key === "colorMode");
   assert.deepEqual(mode.options, ["Auto", "White", "Black"]);
@@ -522,7 +497,8 @@ function testManifest() {
   assert.ok(source.includes('"setStyleAttributes:"'));
   assert.ok(source.includes('"styleAttributes"'));
   assert.ok(source.includes("convertRect:toView:"));
-  assert.ok(source.includes('"makeKeyAndVisible"'));
+  assert.ok(source.includes("POLL_SECONDS = 1.0"));
+  assert.ok(!source.includes('hook("UIWindow"'));
   assert.ok(!source.includes("NStatManager"));
 }
 
@@ -538,8 +514,7 @@ for (const [name, fn] of Object.entries({
   testNoHud,
   testQuickLabelList,
   testWindowTraversalFallback,
-  testFastFollowUp,
-  testWindowVisibilityHooks,
+  testFallbackTimer,
   testManifest,
 })) {
   fn();

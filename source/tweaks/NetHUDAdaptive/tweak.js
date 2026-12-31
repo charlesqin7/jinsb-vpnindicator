@@ -21,8 +21,7 @@ const STRING_VIEW_CLASS = "STUIStatusBarStringView";
 const HUD_TEXT_RE = /^↑ .+B\/s\s+↓ .+B\/s$/;
 const POLL_SECONDS = 1.0;
 const HOOK_INTERVAL_MS = 100;
-const FAST_FOLLOW_MS = 600;
-const FAST_STEP_SECONDS = 0.1;
+const HOOK_DELAY_SECONDS = 0.11;
 
 let enabled = true;
 let colorMode = "Auto";
@@ -33,8 +32,7 @@ let foundLogged = false;
 let coloredLogged = false;
 let hooksLogged = false;
 let lastSyncAt = 0;
-let fastUntil = 0;
-let fastTimerPending = false;
+let syncPending = false;
 const warned = {};
 
 function warnOnce(key, message) {
@@ -283,34 +281,27 @@ function applyColor() {
   }
 }
 
-// Style updates often come in bursts, and a page that comes to the front can
-// change which status bar is visible without a style update for the new bar.
-// The first update runs at once; after it, check quickly for a short time so a
-// transition that settles a few frames later is caught without waiting for the
-// one-second fallback timer.
+// Style updates often come in bursts. Apply the first one at once and at most
+// one more shortly afterwards. Do NOT hook UIWindow or run a high-frequency
+// follow-up loop: every bridge call goes through the injection channel, and
+// frequent calls from inside SpringBoard's own unhide/key callbacks were seen
+// as stutter on device. The low-frequency timer below is the safety net.
 function requestSync() {
   if (!enabled) return;
   const now = Date.now();
   if (now - lastSyncAt >= HOOK_INTERVAL_MS) {
     lastSyncAt = now;
     applyColor();
+    return;
   }
-  fastUntil = now + FAST_FOLLOW_MS;
-  if (!fastTimerPending) {
-    fastTimerPending = true;
-    after(FAST_STEP_SECONDS, fastTick);
-  }
-}
-
-function fastTick() {
-  fastTimerPending = false;
-  if (!enabled) return;
-  lastSyncAt = Date.now();
-  applyColor();
-  if (Date.now() < fastUntil) {
-    fastTimerPending = true;
-    after(FAST_STEP_SECONDS, fastTick);
-  }
+  if (syncPending) return;
+  syncPending = true;
+  after(HOOK_DELAY_SECONDS, function () {
+    syncPending = false;
+    if (!enabled) return;
+    lastSyncAt = Date.now();
+    applyColor();
+  });
 }
 
 // ---------- hooks ----------
@@ -318,7 +309,6 @@ function fastTick() {
 function installHooks() {
   if (hooksReady) return;
 
-  const installed = [];
   let barHook = false;
   try {
     if (cls(STATUS_BAR_CLASS)) {
@@ -343,31 +333,10 @@ function installHooks() {
     warnOnce("hook-string", "applyStyleAttributes: " + e);
   }
 
-  let windowHiddenHook = false;
-  let windowKeyHook = false;
-  try {
-    if (cls("UIWindow")) {
-      windowHiddenHook = !!hook("UIWindow", "setHidden:", function (self, orig, hidden) {
-        orig(hidden);
-        requestSync();
-      });
-      windowKeyHook = !!hook("UIWindow", "makeKeyAndVisible", function (self, orig) {
-        orig();
-        requestSync();
-      });
-    }
-  } catch (e) {
-    warnOnce("hook-window", "UIWindow visibility: " + e);
-  }
-
-  if (barHook) installed.push("style-bar");
-  if (stringHook) installed.push("string");
-  if (windowHiddenHook) installed.push("window-hidden");
-  if (windowKeyHook) installed.push("window-key");
-  hooksReady = installed.length > 0;
+  hooksReady = barHook || stringHook;
   if (!hooksLogged && hooksReady) {
     hooksLogged = true;
-    log("NetHUD Adaptive: hooks " + installed.join("+") + " | colour=" + colorMode);
+    log("NetHUD Adaptive: hooks " + (barHook ? "style-bar" : "") + (barHook && stringHook ? "+" : "") + (stringHook ? "string" : "") + " | colour=" + colorMode);
   } else if (!hooksLogged && !barHook && !stringHook) {
     hooksLogged = true;
     log("NetHUD Adaptive: no style hook yet; the timer will keep checking");
@@ -399,8 +368,7 @@ onPrefs(function () {
 
 onSwitch(function (on) {
   enabled = !!on;
-  fastTimerPending = false;
-  fastUntil = 0;
+  syncPending = false;
   lastSyncAt = 0;
   if (!enabled) return;
   loadSettings();
