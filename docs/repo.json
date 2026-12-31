@@ -5,13 +5,13 @@
   {
    "id": "com.charlesqin7.nethudadaptive",
    "name": "NetHUD Adaptive",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "author": "charlesqin7",
    "description": "让 jinsb 内置 NetHUD 顶部一行的文字颜色跟随当前可见的状态栏（浅色页面自动变深色），并支持手动白色或黑色。内置 NetHUD 需要保持开启并使用一条线在顶部的布局。 / Makes the built-in NetHUD's top line adapt its text colour to the visible status bar.",
    "section": "Status Bar",
    "only": "bar",
-   "file": "packages/com.charlesqin7.nethudadaptive-1.0.0.json",
-   "sha256": "e3606bfda39ecff7283ee288059a5e1a3141b0b39ac0111c6388cb8be32ce4ea",
+   "file": "packages/com.charlesqin7.nethudadaptive-1.0.1.json",
+   "sha256": "7c24682fd9ec238f1d8013192a3d99ea79fa846ec846e1bde4e5a30dc2541465",
    "icon": "icons/com.charlesqin7.nethudadaptive.png"
   },
   {

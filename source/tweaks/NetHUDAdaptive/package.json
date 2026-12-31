@@ -1,7 +1,7 @@
 {
   "id": "com.charlesqin7.nethudadaptive",
   "name": "NetHUD Adaptive",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "charlesqin7",
   "section": "Status Bar",
   "only": "bar",

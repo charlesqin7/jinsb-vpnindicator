@@ -25,6 +25,8 @@ function createRuntime(options = {}) {
     switchHandlers: [],
     views: [],
     stringBaseCalls: 0,
+    windowHiddenBaseCalls: 0,
+    windowKeyBaseCalls: 0,
     nativeNetHUD: options.nativeNetHUD !== false,
   };
 
@@ -183,6 +185,7 @@ function createRuntime(options = {}) {
   const classes = {
     STUIStatusBar: {},
     STUIStatusBarStringView: {},
+    UIWindow: {},
   };
   classes.UIColor = {
     call(sel, ...args) {
@@ -203,6 +206,17 @@ function createRuntime(options = {}) {
       state.stringBaseCalls++;
       const style = args[0];
       if (state.nativeNetHUD && hudLabel) hudLabel.colorValue = style.color;
+      return;
+    }
+    if (className === "UIWindow" && sel === "setHidden:") {
+      self.hiddenValue = !!args[0];
+      state.windowHiddenBaseCalls++;
+      return;
+    }
+    if (className === "UIWindow" && sel === "makeKeyAndVisible") {
+      self.hiddenValue = false;
+      self.keyValue = true;
+      state.windowKeyBaseCalls++;
       return;
     }
     throw new Error("no base for " + className + " " + sel);
@@ -322,6 +336,8 @@ function testInitialLightPage() {
   assert.ok(rt.state.logs.some((line) => line.includes("following the visible status bar")));
   assert.ok(rt.state.hooks.get("STUIStatusBar")?.has("setStyleAttributes:"));
   assert.ok(rt.state.hooks.get("STUIStatusBarStringView")?.has("applyStyleAttributes:"));
+  assert.ok(rt.state.hooks.get("UIWindow")?.has("setHidden:"));
+  assert.ok(rt.state.hooks.get("UIWindow")?.has("makeKeyAndVisible"));
   const decoy = rt.state.views.filter((entry) => entry.view.textValue === "↑ not the HUD ↓")[0].view;
   assert.equal(decoy.colorValue.colorName, "white", "other labels untouched");
 }
@@ -457,8 +473,45 @@ function testWindowTraversalFallback() {
   assert.equal(rt.hudLabel.colorValue.colorName, "dark", "NetHUD label found through the high-level window");
 }
 
+function testFastFollowUp() {
+  const rt = createRuntime();
+  rt.advance(1.9);
+  assert.equal(rt.hudLabel.colorValue.colorName, "dark");
+
+  // A style event at 1.9 starts the short fast-follow window. The one-second
+  // timer's next check is at 2.3; the fast follow-up must catch the change at
+  // 2.05 well before that.
+  rt.invokeHook("STUIStatusBar", "setStyleAttributes:", rt.homeBar, rt.makeStyle("white"));
+  assert.equal(rt.hudLabel.colorValue.colorName, "dark");
+  rt.advance(0.15);
+  rt.appBar.style = rt.makeStyle("white");
+  assert.equal(rt.hudLabel.colorValue.colorName, "dark", "not the fallback timer yet");
+  rt.advance(0.15);
+  assert.equal(rt.hudLabel.colorValue.colorName, "white", "fast follow-up caught the settled status bar");
+}
+
+function testWindowVisibilityHooks() {
+  const rt = createRuntime();
+  rt.advance(1.0);
+  assert.equal(rt.hudLabel.colorValue.colorName, "dark");
+
+  rt.appBar.style = rt.makeStyle("white");
+  const calls = rt.invokeHook("UIWindow", "setHidden:", rt.appWindow, false);
+  assert.equal(calls, 1, "the original setHidden: is called exactly once");
+  assert.equal(rt.state.windowHiddenBaseCalls, 1);
+  assert.equal(rt.hudLabel.colorValue.colorName, "white");
+
+  rt.advance(1.0);
+  rt.appBar.style = rt.makeStyle("dark");
+  const calls2 = rt.invokeHook("UIWindow", "makeKeyAndVisible", rt.appWindow);
+  assert.equal(calls2, 1, "the original makeKeyAndVisible is called exactly once");
+  assert.equal(rt.state.windowKeyBaseCalls, 1);
+  assert.equal(rt.hudLabel.colorValue.colorName, "dark");
+}
+
 function testManifest() {
   assert.equal(pkg.id, "com.charlesqin7.nethudadaptive");
+  assert.equal(pkg.version, "1.0.1");
   assert.equal(pkg.only, "bar");
   const mode = pkg.prefs.find((row) => row.key === "colorMode");
   assert.deepEqual(mode.options, ["Auto", "White", "Black"]);
@@ -469,6 +522,7 @@ function testManifest() {
   assert.ok(source.includes('"setStyleAttributes:"'));
   assert.ok(source.includes('"styleAttributes"'));
   assert.ok(source.includes("convertRect:toView:"));
+  assert.ok(source.includes('"makeKeyAndVisible"'));
   assert.ok(!source.includes("NStatManager"));
 }
 
@@ -484,6 +538,8 @@ for (const [name, fn] of Object.entries({
   testNoHud,
   testQuickLabelList,
   testWindowTraversalFallback,
+  testFastFollowUp,
+  testWindowVisibilityHooks,
   testManifest,
 })) {
   fn();

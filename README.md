@@ -6,7 +6,7 @@
 |---|---|---|
 | **VPNIndicator** | 1.1.1 | VPN 开启时，把 4G/5G 网络类型标识和 Wi-Fi 图标变成绿色；断开后恢复原色 |
 | **2nd Plus** | 1.0.0 | 内置 2nd 的独立脚本版：状态栏时钟下方显示时间 + 日期，支持中文星期和农历 |
-| **NetHUD Adaptive** | 1.0.0 | 让内置 NetHUD 顶部一行的文字颜色跟随当前可见状态栏，修复浅色页面上的白字 |
+| **NetHUD Adaptive** | 1.0.1 | 让内置 NetHUD 顶部一行的文字颜色跟随当前可见状态栏，修复浅色页面上的白字 |
 
 <img src="source/tweaks/VPNIndicator/icon.png" width="96" alt="VPNIndicator"> <img src="source/tweaks/SecondPlus/icon.png" width="96" alt="2nd Plus"> <img src="source/tweaks/NetHUDAdaptive/icon.png" width="96" alt="NetHUD Adaptive">
 
@@ -164,8 +164,11 @@ VPN connected: 4G/5G and Wi-Fi icons green
 
 - 在当前屏幕中间、可见且窗口层级最高的 `STUIStatusBar` 上读取 `styleAttributes.textColor`；
 - hook `STUIStatusBar` 的 `setStyleAttributes:` 与 `STUIStatusBarStringView` 的 `applyStyleAttributes:`，样式变化时修正；
+- 样式变化后 0.6 秒内每 0.1 秒快速复核，并监听 `UIWindow` 的 `setHidden:` / `makeKeyAndVisible`，页面切换时不用等下一轮定时器；
 - 每秒再核对一次作为兜底；
 - 通过 `↑ … B/s ↓ … B/s` 文本在高层级窗口里找到内置 NetHUD 的标签，再用 `setTextColor:` 上色。
+
+2nd Plus 的日期标签本身就在状态栏里，系统套用样式时会在同一个回调中立即更新；NetHUD 的文字在独立窗口里，必须先判断“当前哪个状态栏可见”，所以需要上面这些窗口与样式事件来触发。1.0.1 在样式或窗口变化后增加了 0.6 秒的快速复核窗口，把之前靠 1 秒兜底轮询造成的延迟压低到约 0.1 秒级。
 
 相关上游修复讨论见 [34306/jinsb PR #55](https://github.com/34306/jinsb/pull/55)。
 
@@ -175,7 +178,7 @@ VPN connected: 4G/5G and Wi-Fi icons green
 
 ```
 NetHUD Adaptive: ready | colour=Auto | keep the built-in NetHUD on and in its one-line form
-NetHUD Adaptive: hooks style-bar+string | colour=Auto
+NetHUD Adaptive: hooks style-bar+string+window-hidden+window-key | colour=Auto
 NetHUD Adaptive: found the built-in NetHUD readout
 NetHUD Adaptive: following the visible status bar
 ```
