@@ -1,18 +1,20 @@
 {
   "id": "com.charlesqin7.secondplus",
   "name": "2nd Plus",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "charlesqin7",
   "section": "Status Bar",
-  "description": "在状态栏时钟下方显示日期，支持中文星期和农历。内置 2nd 的独立脚本版，带农历格式标记。 / Date under the status bar clock with Chinese weekday and lunar calendar.",
+  "description": "在状态栏时钟下方显示日期，支持中文星期和农历；可选把内置 NetHUD 的网速写进同一个状态栏标签。内置 2nd 的独立脚本版，带农历格式标记。 / Date under the status bar clock with Chinese weekday and lunar calendar, plus an optional network-speed line from the built-in NetHUD.",
   "prefs": [
     { "key": "timeFormat", "title": "Time format", "kind": "text", "default": "HH:mm" },
     { "key": "dateFormat", "title": "Date format", "kind": "text", "default": "M/d {weekday} {lunarShort}" },
     { "key": "timeSize", "title": "Time size", "kind": "slider", "default": 15, "min": 8, "max": 24, "step": 0.5 },
     { "key": "dateSize", "title": "Date size", "kind": "slider", "default": 8, "min": 5, "max": 16, "step": 0.5 },
     { "key": "timeWeight", "title": "Time weight", "kind": "choice", "default": "Semibold", "options": ["Regular", "Medium", "Semibold", "Bold"] },
+    { "key": "netSpeedLayout", "title": "Network speed", "kind": "choice", "default": "Third line", "options": ["Off", "Third line", "Date line"] },
     { "kind": "note", "title": "Time/date formats use Unicode patterns: HH:mm, h:mm a, yyyy/M/d, M月d日, EEEE (中文星期), ..." },
-    { "kind": "note", "title": "额外标记：{weekday}=星期四，{weekdayShort}=周四，{lunar}=丙午年冬月十二，{lunarShort}=冬月十二，{lunarYear}=丙午年，{lunarMonth}=冬月，{lunarDay}=十二。" },
+    { "kind": "note", "title": "额外标记：{weekday}=星期四，{weekdayShort}=周四，{lunar}=丙午年冬月十二，{lunarShort}=冬月十二，{lunarYear}=丙午年，{lunarMonth}=冬月，{lunarDay}=十二，{netUp}/{netDown}/{netSpeed}=网速。" },
+    { "kind": "note", "title": "Network speed 需要保持内置 NetHUD 开启并使用“一条线在顶部”布局：插件会隐藏 NetHUD 的悬浮行，把速度写进状态栏时钟标签。Third line 在日期下方加第三行；Date line 把速度追加到日期行（也可用 {netUp}/{netDown}/{netSpeed} 自定义位置）。如果第三行被灵动岛裁切，请改用 Date line。" },
     { "kind": "note", "title": "请先关闭内置的 2nd 和其他“2nd Clock Fix”插件，避免重复显示时钟。" }
   ]
 }

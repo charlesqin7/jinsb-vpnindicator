@@ -25,6 +25,7 @@ function makeView(text, lines = 1, alignment = 2) {
     attributedValue: null,
     numberOfLinesValue: lines,
     alignmentValue: alignment,
+    textColorValue: "white",
     windowValue: { window: true },
     superviewValue: { superview: true },
     _hash: nextHash++,
@@ -34,11 +35,37 @@ function makeView(text, lines = 1, alignment = 2) {
     textAlignment() { return this.alignmentValue; },
     setNumberOfLines_(n) { this.numberOfLinesValue = n; },
     setTextAlignment_(a) { this.alignmentValue = a; },
+    setTextColor_(color) { this.textColorValue = color; },
     window() { return this.windowValue; },
     superview() { return this.superviewValue; },
     setAttributedText_(attr) {
       this.attributedValue = attr;
       this.textValue = attr ? String(attr.string()) : "";
+    },
+  };
+}
+
+function makeHudLabel(text, hidden = false) {
+  return {
+    kind: "UILabel",
+    textValue: text,
+    hiddenValue: hidden,
+    windowValue: { window: true },
+    _hash: nextHash++,
+    hiddenSets: 0,
+    text() { return this.textValue; },
+    window() { return this.windowValue; },
+    isHidden() { return this.hiddenValue; },
+    setHidden_(hidden) { this.hiddenValue = !!hidden; this.hiddenSets++; },
+    call(sel, ...args) {
+      if (sel === "text") return this.textValue;
+      if (sel === "window") return this.windowValue;
+      if (sel === "isHidden") return this.hiddenValue;
+      if (sel === "setHidden:") { this.hiddenValue = !!args[0]; this.hiddenSets++; return; }
+      if (sel === "subviews") {
+        return { call(s) { if (s === "count") return 0; throw new Error("array call " + s); } };
+      }
+      throw new Error("hud label call " + sel);
     },
   };
 }
@@ -62,6 +89,7 @@ function createRuntime(options = {}) {
     timers: [],
     prefHandlers: [],
     switchHandlers: [],
+    goneCalls: [],
     now: 0,
     views: options.views || [],
     weekday: 4,
@@ -219,7 +247,7 @@ function createRuntime(options = {}) {
     pref(key) { return state.prefs[key]; },
     onPrefs(fn) { state.prefHandlers.push(fn); },
     onSwitch(fn) { state.switchHandlers.push(fn); },
-    whenGone() {},
+    whenGone(...args) { state.goneCalls.push(args); },
     device: { model: "mock", system: "27.0", width: 402, height: 874, scale: 3, duo: false },
   };
   sandbox.globalThis = sandbox;
@@ -270,8 +298,14 @@ function createRuntime(options = {}) {
     return origCalled;
   }
 
-  function systemApplyStyle(view) {
-    return invokeVoid(view, "applyStyleAttributes:", [{ style: true }], () => {});
+  function systemApplyStyle(view, color = "styleColor") {
+    const attributes = {
+      call(sel, ...args) {
+        if (sel === "valueForKey:" && args[0] === "textColor") return color;
+        throw new Error("attributes call " + sel);
+      },
+    };
+    return invokeVoid(view, "applyStyleAttributes:", [attributes], () => {});
   }
 
   function setPrefs(values) {
@@ -340,7 +374,8 @@ function testSystemSettersAndStyleGate() {
   assert.equal(textOf(rt, view2), "09:42\n12/31 星期四 冬月十二");
 
   // A tracked view keeps its custom fonts: applyStyleAttributes must not run the original.
-  assert.equal(rt.systemApplyStyle(view), false);
+  assert.equal(rt.systemApplyStyle(view, "black"), false);
+  assert.equal(view.textColorValue, "black", "the style colour is copied to our clock text");
   // A non-clock status bar label still gets its normal style update.
   const normal = makeView("5G", 1, 0);
   rt.state.views.push(normal);
@@ -411,12 +446,92 @@ function testEmptyLunarFallsBack() {
   assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 ");
 }
 
+function testNetworkSpeedThirdLine() {
+  const clock = makeView("11:09", 1, 2);
+  const hud = makeHudLabel("↑ 1.25 KB/s  ↓ 3.40 MB/s");
+  const rt = createRuntime({ views: [hud, clock] });
+  rt.advance(1.0);
+
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s");
+  assert.equal(clock.numberOfLinesValue, 3);
+  assert.equal(hud.hiddenValue, true, "the floating NetHUD label is hidden");
+  assert.ok(rt.state.goneCalls.some((args) => args[0] === hud && args[1] === "setHidden:" && args[2] === 0),
+    "the label is restored if jinsb goes away");
+  assert.ok(rt.state.logs.some((line) => line.includes("using the built-in NetHUD as the speed source")));
+
+  hud.textValue = "↑ 2.50 MB/s  ↓ 900 B/s";
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 2.50 MB/s  ↓ 900 B/s");
+
+  rt.setPrefs({ netSpeedLayout: "Off" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二");
+  assert.equal(clock.numberOfLinesValue, 2);
+  assert.equal(hud.hiddenValue, false, "switching speed off restores the NetHUD line");
+
+  rt.setPrefs({ netSpeedLayout: "Third line" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 2.50 MB/s  ↓ 900 B/s");
+  assert.equal(clock.numberOfLinesValue, 3);
+  assert.equal(hud.hiddenValue, true);
+
+  rt.switchTo(false);
+  assert.equal(clock.numberOfLinesValue, 1);
+  assert.equal(hud.hiddenValue, false);
+  rt.switchTo(true);
+  assert.equal(clock.numberOfLinesValue, 3);
+  assert.equal(hud.hiddenValue, true);
+}
+
+function testNetworkSpeedDateLineAndTokens() {
+  const clock = makeView("11:09", 1, 2);
+  const hud = makeHudLabel("↑ 1.25 KB/s  ↓ 3.40 MB/s");
+  const rt = createRuntime({ views: [clock, hud], prefs: { netSpeedLayout: "Date line" } });
+  rt.advance(1.0);
+
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  ↑ 1.25 KB/s  ↓ 3.40 MB/s");
+  assert.equal(clock.numberOfLinesValue, 2);
+  assert.equal(hud.hiddenValue, true);
+
+  rt.setPrefs({ dateFormat: "M/d {netSpeed}" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 ↑ 1.25 KB/s  ↓ 3.40 MB/s");
+
+  rt.setPrefs({ dateFormat: "M/d {netUp} {netDown}" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 ↑ 1.25 KB/s ↓ 3.40 MB/s");
+
+  rt.setPrefs({ dateFormat: "M/d {weekday} {lunarShort}", netSpeedLayout: "Off" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二");
+  assert.equal(clock.numberOfLinesValue, 2);
+  assert.equal(hud.hiddenValue, false);
+}
+
+function testNetworkSpeedUnavailable() {
+  const clock = makeView("11:09", 1, 2);
+  const rt = createRuntime({ views: [clock] });
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二");
+  assert.equal(clock.numberOfLinesValue, 2, "no empty third line when the built-in NetHUD is absent");
+  assert.ok(!rt.state.logs.some((line) => line.includes("using the built-in NetHUD as the speed source")));
+}
+
+function testOwnStringReattach() {
+  const text = "11:09\n12/31 星期四 冬月十二";
+  const clock = makeView(text, 2, 2);
+  const rt = createRuntime({ views: [clock] });
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), text, "a two-line clock from an earlier run is recognised again");
+  assert.equal(rt.systemApplyStyle(clock, "red"), false);
+  assert.equal(clock.textColorValue, "red");
+}
+
 for (const [name, fn] of Object.entries({
   testInitialScanAndFormatting,
   testSystemSettersAndStyleGate,
   testPreferencesChineseWeekdayAndLunarTokens,
   testSwitchOffAndOn,
   testEmptyLunarFallsBack,
+  testNetworkSpeedThirdLine,
+  testNetworkSpeedDateLineAndTokens,
+  testNetworkSpeedUnavailable,
+  testOwnStringReattach,
 })) {
   fn();
   console.log("ok -", name);
@@ -426,4 +541,12 @@ assert.ok(source.includes("{lunarShort}"));
 assert.ok(source.includes("NSCalendarIdentifierChinese") === false);
 assert.ok(source.includes('"chinese"'));
 assert.ok(source.includes("components:fromDate:"));
+assert.equal(pkg.version, "1.1.0");
+const speedPref = pkg.prefs.find((row) => row.key === "netSpeedLayout");
+assert.equal(speedPref.default, "Third line");
+assert.deepEqual(speedPref.options, ["Off", "Third line", "Date line"]);
+assert.ok(source.includes("{netSpeed}"));
+assert.ok(source.includes("netSpeedLayout"));
+assert.ok(source.includes("HUD_TEXT_RE"));
+assert.ok(source.includes("using the built-in NetHUD as the speed source"));
 console.log("all 2nd Plus mock checks passed");

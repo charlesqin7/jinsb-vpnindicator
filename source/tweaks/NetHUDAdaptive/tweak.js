@@ -257,6 +257,14 @@ function applyColor() {
   if (!enabled) return;
   const label = getHudLabel();
   if (!label) return;
+  // 2nd Plus (or another tweak) can hide the built-in readout when it shows
+  // the speed inside the status bar label. Do not scan status bars for a
+  // label that cannot be seen.
+  let hidden = false;
+  try {
+    hidden = !!label.call("isHidden");
+  } catch (e) {}
+  if (hidden) return;
   const color = wantedColor();
   if (!color) return;
 

@@ -1,28 +1,28 @@
 {
  "name": "charlesqin7's jinsb Source",
- "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on), 2nd Plus (clock + date with Chinese weekday and lunar calendar), and NetHUD Adaptive (built-in NetHUD text colour follows the visible status bar).",
+ "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on), 2nd Plus (clock + date with Chinese weekday/lunar calendar and an optional network-speed line from the built-in NetHUD), and NetHUD Adaptive (built-in NetHUD text colour follows the visible status bar).",
  "packages": [
   {
    "id": "com.charlesqin7.nethudadaptive",
    "name": "NetHUD Adaptive",
-   "version": "1.0.2",
+   "version": "1.0.3",
    "author": "charlesqin7",
    "description": "让 jinsb 内置 NetHUD 顶部一行的文字颜色跟随当前可见的状态栏（浅色页面自动变深色），并支持手动白色或黑色。内置 NetHUD 需要保持开启并使用一条线在顶部的布局。 / Makes the built-in NetHUD's top line adapt its text colour to the visible status bar.",
    "section": "Status Bar",
    "only": "bar",
-   "file": "packages/com.charlesqin7.nethudadaptive-1.0.2.json",
-   "sha256": "a6b22ab25cfb0df40d70a3b72962f2be4d1d7e14e25d7ee8fa467895cd104bb2",
+   "file": "packages/com.charlesqin7.nethudadaptive-1.0.3.json",
+   "sha256": "999350f90465dd3c8a59394b5c9021c39585e1721610792909b9e64ac1fef466",
    "icon": "icons/com.charlesqin7.nethudadaptive.png"
   },
   {
    "id": "com.charlesqin7.secondplus",
    "name": "2nd Plus",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "author": "charlesqin7",
-   "description": "在状态栏时钟下方显示日期，支持中文星期和农历。内置 2nd 的独立脚本版，带农历格式标记。 / Date under the status bar clock with Chinese weekday and lunar calendar.",
+   "description": "在状态栏时钟下方显示日期，支持中文星期和农历；可选把内置 NetHUD 的网速写进同一个状态栏标签。内置 2nd 的独立脚本版，带农历格式标记。 / Date under the status bar clock with Chinese weekday and lunar calendar, plus an optional network-speed line from the built-in NetHUD.",
    "section": "Status Bar",
-   "file": "packages/com.charlesqin7.secondplus-1.0.0.json",
-   "sha256": "37f01e674bc0f47a9ff3412fab8e3bbb11d320a99555a4307ec0aba3aefd4785",
+   "file": "packages/com.charlesqin7.secondplus-1.1.0.json",
+   "sha256": "9a9d53e1711bbe28afbecb8ad83fee2e90e7d76230f6124a6684ed34f0fb3a84",
    "icon": "icons/com.charlesqin7.secondplus.png"
   },
   {

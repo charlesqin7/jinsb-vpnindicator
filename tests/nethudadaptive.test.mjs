@@ -113,6 +113,7 @@ function createRuntime(options = {}) {
       colorValue: makeColor(initialColor),
       windowValue: window,
       colorSets: 0,
+      hiddenValue: false,
       call(sel, ...args) {
         if (sel === "text") return this.textValue;
         if (sel === "window") return this.windowValue;
@@ -122,7 +123,11 @@ function createRuntime(options = {}) {
           this.colorSets++;
           return;
         }
-        if (sel === "isHidden") return false;
+        if (sel === "isHidden") return this.hiddenValue;
+        if (sel === "setHidden:") {
+          this.hiddenValue = !!args[0];
+          return;
+        }
         if (sel === "alpha") return 1;
         if (sel === "superview") return window ? window.root : null;
         if (sel === "subviews") return makeRemoteArray([]);
@@ -484,9 +489,22 @@ function testFallbackTimer() {
   assert.equal(rt.hudLabel.colorValue.colorName, "white", "one-second fallback check");
 }
 
+function testHiddenReadoutIsIdle() {
+  const rt = createRuntime();
+  rt.advance(1.0);
+  assert.equal(rt.hudLabel.colorValue.colorName, "dark");
+  rt.hudLabel.hiddenValue = true;
+  rt.appBar.style = rt.makeStyle("white");
+  rt.advance(2.0);
+  assert.equal(rt.hudLabel.colorValue.colorName, "dark", "no status-bar scans for a hidden readout");
+  rt.hudLabel.hiddenValue = false;
+  rt.advance(1.0);
+  assert.equal(rt.hudLabel.colorValue.colorName, "white", "resumes when the readout is shown again");
+}
+
 function testManifest() {
   assert.equal(pkg.id, "com.charlesqin7.nethudadaptive");
-  assert.equal(pkg.version, "1.0.2");
+  assert.equal(pkg.version, "1.0.3");
   assert.equal(pkg.only, "bar");
   const mode = pkg.prefs.find((row) => row.key === "colorMode");
   assert.deepEqual(mode.options, ["Auto", "White", "Black"]);
@@ -515,6 +533,7 @@ for (const [name, fn] of Object.entries({
   testQuickLabelList,
   testWindowTraversalFallback,
   testFallbackTimer,
+  testHiddenReadoutIsIdle,
   testManifest,
 })) {
   fn();
