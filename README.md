@@ -1,6 +1,6 @@
 # VPNIndicator for jinsb
 
-一个 [jinsb](https://github.com/34306/jinsb) 的 JS 插件源：**VPN 连接时，把状态栏里的 Wi-Fi / 蜂窝信号图标变成绿色；VPN 断开后恢复系统原色。**
+一个 [jinsb](https://github.com/34306/jinsb) 的 JS 插件源：**VPN 连接时，把状态栏里的 4G/5G 网络类型标识和 Wi-Fi 图标变成绿色；VPN 断开后恢复系统原色。** 蜂窝信号强度格不会变色。
 
 ![icon](source/icon.png)
 
@@ -19,7 +19,13 @@ https://charlesqin7.github.io/jinsb-vpnindicator
 3. 回到 **Tweaks**，确认 VPNIndicator 的开关是打开的。
 4. 如果颜色没有马上变化，重新打开 jinsb 并 Inject（或 respring 一次）。
 
-安装后不需要任何设置。打开 VPN 时 Wi-Fi / 蜂窝信号图标的有效信号条会变绿，未点亮的信号条会以半透明绿色显示；关闭 VPN 或关闭本插件后恢复系统原来的颜色。
+安装后不需要任何设置。打开 VPN 时：
+
+- “4G”/“5G”/“LTE”等网络类型文字变绿；
+- Wi-Fi 图标的信号条变绿（未点亮的信号条为半透明绿色）；
+- 蜂窝信号强度格保持系统原样。
+
+关闭 VPN 或关闭本插件后恢复系统原来的颜色。
 
 ## 要求
 
@@ -32,10 +38,11 @@ https://charlesqin7.github.io/jinsb-vpnindicator
   - 首选 `SBTelephonyManager` 的 `isUsingVPNConnection`；
   - 回退到 StatusKit 状态栏聚合器里的 VPN entry；
   - 再回退到 `NEVPNManager` 的 `connection.status`（个人 VPN 配置）。
-- hook `STUIStatusBarSignalView` 的 `activeColor` / `inactiveColor` getter（同时兼容旧版 `_UIStatusBarSignalView`）：
+- Wi-Fi 图标：hook `STUIStatusBarWifiSignalView` 的 `activeColor` / `inactiveColor` getter（同时兼容旧版 `_UIStatusBarWifiSignalView`）：
   - VPN 开启：返回系统绿色 / 35% 透明度的绿色；
   - VPN 关闭或插件被关闭：原样调用系统 getter，颜色由系统自己管理。
-- 状态变化时对状态栏信号视图调用 `_colorsDidChange` 和 `_updateActiveBars` 触发重绘。
+- 4G/5G 标识：`STUIStatusBarStringView` 是系统网络类型文字使用的 UILabel 子类。hook 它的 `applyStyleAttributes:`、`setText:`、`setAttributedText:`，在网络类型文字（4G、5G、LTE、3G 等）出现或系统重新套用样式时把 `textColor` 设为绿色；状态切换时直接给所有网络类型标签重新上色，关闭时从所在状态栏的 `styleAttributes.textColor` 取回系统原色。
+- Wi-Fi 状态切换时调用 `_colorsDidChange` 和 `_updateActiveBars` 触发重绘。
 
 插件不保存、不覆盖系统设置里的颜色，也不改图标形状。
 
@@ -65,19 +72,19 @@ node tests/tweak.test.mjs
 python3 /path/to/jinsb/tools/make_source.py source -o docs
 ```
 
-`tests/tweak.test.mjs` 只模拟了 jinsb 的 `cls / hook / views / every / onSwitch` 等接口，覆盖 VPN 开关切换、插件开关、NEVPNManager 与 StatusKit 回退、类延迟出现的重试等逻辑；它不能替代 iOS 27 真机验证。
+`tests/tweak.test.mjs` 只模拟了 jinsb 的 `cls / hook / views / every / onSwitch` 等接口，覆盖 VPN 开关切换、插件开关、系统重新套用状态栏样式、4G→5G 文字变化、NEVPNManager 与 StatusKit 回退、类延迟出现的重试等逻辑；它不能替代 iOS 27 真机验证。
 
 ## 排错
 
 打开 jinsb 的日志，搜索 `VPNIndicator`、`VPN state`、`VPN connected` 或 `hooked`。正常情况下应该能看到类似：
 
 ```
-VPNIndicator: detectors telephony statuskit(1) NetworkExtension | hooked STUIStatusBarSignalView
+VPNIndicator: detectors telephony statuskit(1) NetworkExtension | wifi STUIStatusBarWifiSignalView | text STUIStatusBarStringView
 VPN state: off | telephony false statuskit false extension false
-VPN connected: signal icons green
+VPN connected: 4G/5G and Wi-Fi icons green
 ```
 
-如果日志里 `hooked none` 或状态一直是 `null`，把日志贴到 issue 里即可。也可以直接把本仓库的 `docs/` 用 jinsb 的 **Sources** 添加为源；若 GitHub Pages 暂时未就绪，可先用 raw 地址：
+如果日志里 `wifi none`、`text none` 或状态一直是 `null`，把日志贴到 issue 里即可。若 GitHub Pages 暂时未就绪，可先用 raw 地址：
 
 ```
 https://raw.githubusercontent.com/charlesqin7/jinsb-vpnindicator/main/docs
@@ -89,4 +96,4 @@ https://raw.githubusercontent.com/charlesqin7/jinsb-vpnindicator/main/docs
 
 ---
 
-**English:** A jinsb script tweak source that turns the Wi-Fi and cellular signal icons green while a VPN is connected and restores the original colours when it is disconnected. Add `https://charlesqin7.github.io/jinsb-vpnindicator` in jinsb's Sources tab and install **VPNIndicator**. Pure JavaScript; no compiled binary.
+**English:** A jinsb script tweak source that turns the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected, and restores the original colours when it is disconnected. Cellular signal bars are left untouched. Add `https://charlesqin7.github.io/jinsb-vpnindicator` in jinsb's Sources tab and install **VPNIndicator**. Pure JavaScript; no compiled binary.

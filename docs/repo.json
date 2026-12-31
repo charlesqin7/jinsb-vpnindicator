@@ -1,16 +1,16 @@
 {
  "name": "charlesqin7's jinsb Source",
- "description": "jinsb tweaks by charlesqin7 — VPNIndicator turns the Wi-Fi and cellular signal icons green while a VPN is connected.",
+ "description": "jinsb tweaks by charlesqin7 — VPNIndicator turns the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected.",
  "packages": [
   {
    "id": "com.charlesqin7.vpnindicator",
    "name": "VPNIndicator",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "author": "charlesqin7",
-   "description": "VPN 连接时将 Wi-Fi 和蜂窝信号图标变为绿色，断开后恢复原色。 / Turns the Wi-Fi and cellular signal icons green while a VPN is connected.",
+   "description": "VPN 连接时将 4G/5G 网络类型标识和 Wi-Fi 图标变为绿色，断开后恢复原色。 / Turns the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected.",
    "section": "Status Bar",
-   "file": "packages/com.charlesqin7.vpnindicator-1.0.0.json",
-   "sha256": "884871f8abc76e79fe702ac4e5f59b6347b26f0b1506424f77bc7a9846b9e4c9",
+   "file": "packages/com.charlesqin7.vpnindicator-1.1.0.json",
+   "sha256": "3d61ce04e81fa5a522dde823bce37372b07052442ac12d5fbc73525dd597ef01",
    "icon": "icons/com.charlesqin7.vpnindicator.png"
   }
  ],

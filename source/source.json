@@ -1,5 +1,5 @@
 {
   "name": "charlesqin7's jinsb Source",
-  "description": "jinsb tweaks by charlesqin7 — VPNIndicator turns the Wi-Fi and cellular signal icons green while a VPN is connected.",
+  "description": "jinsb tweaks by charlesqin7 — VPNIndicator turns the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected.",
   "icon": "icon.png"
 }

@@ -1,18 +1,27 @@
 // VPNIndicator for jinsb
-// Colours the Wi-Fi and cellular signal icons green while a VPN is connected.
+// Colours the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected.
 //
-// The system still owns every signal view and stores its normal colours. We only
-// answer the two colour getters with green while VPN is on, then ask the signal
-// views to repaint when the state changes. When a VPN is off (or the tweak is
-// switched off), the original getters run unchanged and the normal colours return.
+// - Wi-Fi icon: iOS draws it with STUIStatusBarWifiSignalView. Its activeColor /
+//   inactiveColor getters are answered with green while the VPN is on.
+// - 4G/5G label: the cellular network type is an STUIStatusBarStringView. Its text
+//   colour is overridden after the system applies style attributes / new text, and
+//   when the VPN state changes. Turning the VPN off restores the status bar's own
+//   style colour.
+// - Cellular signal bars are deliberately not touched.
+//
+// When the tweak is switched off, its hooks and repaint leave every colour alone.
 
-const COLOR_CLASSES = ["STUIStatusBarSignalView", "_UIStatusBarSignalView"];
+const WIFI_CLASSES = ["STUIStatusBarWifiSignalView", "_UIStatusBarWifiSignalView"];
+const STRING_CLASSES = ["STUIStatusBarStringView", "_UIStatusBarStringView"];
+const NETWORK_TEXT = /^(1x|GPRS|EDGE|3G|4G|LTE|5G|SAT)/i;
 
 let enabled = true;
 let vpnActive = false;
 let green = null;
 let greenDim = null;
-let hooked = [];
+let wifiHooks = [];
+let textHooks = [];
+let lastAttributes = null;
 let detectionReady = false;
 let telephony = null;
 let telephonyReads = false;
@@ -42,8 +51,10 @@ function ensureColors() {
   }
 }
 
-function hookColorGetters(name) {
-  if (hooked.indexOf(name) >= 0) return true;
+// ---------- hooks ----------
+
+function hookWifiClass(name) {
+  if (wifiHooks.indexOf(name) >= 0) return true;
   try {
     if (!cls(name)) return false;
   } catch (e) {
@@ -70,18 +81,153 @@ function hookColorGetters(name) {
   }
 
   if (active || inactive) {
-    hooked.push(name);
+    wifiHooks.push(name);
+    return true;
+  }
+  return false;
+}
+
+function hookStringClass(name) {
+  if (textHooks.indexOf(name) >= 0) return true;
+  try {
+    if (!cls(name)) return false;
+  } catch (e) {
+    return false;
+  }
+
+  let any = false;
+  try {
+    any = hook(name, "applyStyleAttributes:", function (self, orig, attributes) {
+      lastAttributes = attributes;
+      orig(attributes);
+      if (enabled && vpnActive && green && isNetworkText(textOf(self))) self.setTextColor_(green);
+    }) || any;
+  } catch (e) {
+    log("hook", name, "applyStyleAttributes:", String(e));
+  }
+  try {
+    any = hook(name, "setText:", function (self, orig, text) {
+      orig(text);
+      if (enabled && vpnActive && green && isNetworkText(text)) self.setTextColor_(green);
+    }) || any;
+  } catch (e) {
+    log("hook", name, "setText:", String(e));
+  }
+  try {
+    any = hook(name, "setAttributedText:", function (self, orig, text) {
+      orig(text);
+      if (enabled && vpnActive && green && isNetworkText(textOf(self))) self.setTextColor_(green);
+    }) || any;
+  } catch (e) {
+    log("hook", name, "setAttributedText:", String(e));
+  }
+
+  if (any) {
+    textHooks.push(name);
     return true;
   }
   return false;
 }
 
 function installHooks() {
-  let any = false;
-  for (let i = 0; i < COLOR_CLASSES.length; i++) {
-    if (hookColorGetters(COLOR_CLASSES[i])) any = true;
+  for (let i = 0; i < WIFI_CLASSES.length; i++) hookWifiClass(WIFI_CLASSES[i]);
+  for (let i = 0; i < STRING_CLASSES.length; i++) hookStringClass(STRING_CLASSES[i]);
+}
+
+// ---------- network type label ----------
+
+function isNetworkText(value) {
+  const text = String(value === null || value === undefined ? "" : value).trim();
+  if (!text || text.length > 12) return false;
+  return NETWORK_TEXT.test(text);
+}
+
+function textOf(view) {
+  try {
+    const text = view.text();
+    if (text !== null && text !== undefined) return String(text);
+  } catch (e) {}
+  return "";
+}
+
+// The status bar's style colour is the normal colour for its labels. Ask the
+// enclosing status bar so the label does not need its previous colour stored.
+function normalTextColor(view) {
+  let node = view;
+  for (let depth = 0; depth < 12 && node; depth++) {
+    try {
+      if (node.respondsToSelector_("styleAttributes")) {
+        const attributes = node.styleAttributes();
+        if (attributes) {
+          const color = attributes.textColor();
+          if (color) return color;
+        }
+      }
+    } catch (e) {}
+    try {
+      node = node.superview();
+    } catch (e) {
+      node = null;
+    }
   }
-  return any;
+  if (lastAttributes) {
+    try {
+      const color = lastAttributes.textColor();
+      if (color) return color;
+    } catch (e) {}
+  }
+  return null;
+}
+
+function updateNetworkText(greenText) {
+  for (let i = 0; i < STRING_CLASSES.length; i++) {
+    let list = [];
+    try {
+      list = views(STRING_CLASSES[i]);
+    } catch (e) {
+      continue;
+    }
+    for (let j = 0; j < list.length; j++) {
+      const view = list[j];
+      try {
+        if (greenText) {
+          if (green && isNetworkText(textOf(view))) view.setTextColor_(green);
+        } else {
+          const color = normalTextColor(view);
+          if (color) view.setTextColor_(color);
+          else if (lastAttributes) view.applyStyleAttributes_(lastAttributes);
+        }
+      } catch (e) {}
+    }
+  }
+}
+
+// ---------- Wi-Fi icon ----------
+
+function repaintWifi() {
+  for (let i = 0; i < WIFI_CLASSES.length; i++) {
+    let list = [];
+    try {
+      list = views(WIFI_CLASSES[i]);
+    } catch (e) {
+      continue;
+    }
+    for (let j = 0; j < list.length; j++) {
+      const view = list[j];
+      try {
+        if (view.respondsToSelector_("_colorsDidChange")) view._colorsDidChange();
+      } catch (e) {}
+      try {
+        if (view.respondsToSelector_("_updateActiveBars")) view._updateActiveBars();
+      } catch (e) {}
+      try { view.setNeedsLayout(); } catch (e) {}
+    }
+  }
+}
+
+function applyColors() {
+  repaintWifi();
+  updateNetworkText(enabled && vpnActive);
 }
 
 // ---------- VPN state ----------
@@ -156,7 +302,8 @@ function initDetection() {
   log("VPNIndicator: detectors", telephonyReads ? "telephony" : "-",
       aggregators.length ? "statuskit(" + aggregators.length + ")" : "-",
       neClass ? "NetworkExtension" : "-",
-      "| hooked", hooked.join(",") || "none");
+      "| wifi", wifiHooks.join(",") || "none",
+      "| text", textHooks.join(",") || "none");
 }
 
 function readTelephony() {
@@ -230,29 +377,6 @@ function readVPN() {
   return { active: active, t: t, s: s, n: n };
 }
 
-// ---------- repaint ----------
-
-function repaint() {
-  for (let i = 0; i < COLOR_CLASSES.length; i++) {
-    let list = [];
-    try {
-      list = views(COLOR_CLASSES[i]);
-    } catch (e) {
-      continue;
-    }
-    for (let j = 0; j < list.length; j++) {
-      const view = list[j];
-      try {
-        if (view.respondsToSelector_("_colorsDidChange")) view._colorsDidChange();
-      } catch (e) {}
-      try {
-        if (view.respondsToSelector_("_updateActiveBars")) view._updateActiveBars();
-      } catch (e) {}
-      try { view.setNeedsLayout(); } catch (e) {}
-    }
-  }
-}
-
 function poll() {
   if (!detectionReady) return;
   const state = readVPN();
@@ -265,8 +389,8 @@ function poll() {
   }
   if (state.active !== vpnActive) {
     vpnActive = state.active;
-    log("VPN", vpnActive ? "connected: signal icons green" : "disconnected: signal colours restored");
-    repaint();
+    log("VPN", vpnActive ? "connected: 4G/5G and Wi-Fi icons green" : "disconnected: colours restored");
+    applyColors();
   }
 }
 
@@ -281,20 +405,20 @@ function boot() {
   installHooks();
   initDetection();
   poll();
-  if (enabled) repaint();
+  if (enabled) applyColors();
 
   every(0.5, function () {
-    if (!hooked.length) {
-      const before = hooked.length;
-      installHooks();
-      if (hooked.length > before) {
-        log("VPNIndicator: hooked", hooked.join(","));
-        repaint();
-      }
+    const hadWifi = wifiHooks.length;
+    const hadText = textHooks.length;
+    if (!wifiHooks.length || !textHooks.length) installHooks();
+    if (wifiHooks.length > hadWifi || textHooks.length > hadText) {
+      log("VPNIndicator: hooks", "wifi", wifiHooks.join(",") || "none",
+          "| text", textHooks.join(",") || "none");
+      if (enabled) applyColors();
     }
     if (!detectionReady) initDetection();
     if (!green || !greenDim) {
-      if (ensureColors() && vpnActive) repaint();
+      if (ensureColors() && vpnActive) applyColors();
     }
     poll();
   });
@@ -303,12 +427,12 @@ function boot() {
 onSwitch(function (on) {
   enabled = !!on;
   if (!on) {
-    repaint();
+    applyColors();
     return;
   }
   if (!detectionReady) initDetection();
   poll();
-  repaint();
+  applyColors();
 });
 
 after(0.3, boot);

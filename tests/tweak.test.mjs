@@ -1,7 +1,7 @@
 // Node mock of the small part of jinsb's script runtime that VPNIndicator uses.
 // Run: node tests/tweak.test.mjs
-// It is not a substitute for testing on an iOS 27 device; it checks hooking,
-// state changes, fallback detectors, repainting and switch-off restoration.
+// It is not a substitute for testing on an iOS 27 device; it checks the hooking,
+// network-type text handling, fallback detectors, repainting and switch-off restore.
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -18,11 +18,16 @@ function color(name, alpha) {
   };
 }
 const WHITE = color("white", 1);
+const NORMAL = color("normal", 1);
+const DARK = color("dark", 1);
 const CLEAR = color("clear", 0);
 
-function makeView(log) {
+function makeWifiView() {
   return {
-    updates: 0, changes: 0, layouts: 0, kind: "STUIStatusBarSignalView",
+    kind: "STUIStatusBarWifiSignalView",
+    baseActive: WHITE,
+    baseInactive: CLEAR,
+    updates: 0, changes: 0, layouts: 0,
     respondsToSelector_(s) {
       return s === "_colorsDidChange" || s === "_updateActiveBars" || s === "setNeedsLayout";
     },
@@ -32,20 +37,65 @@ function makeView(log) {
   };
 }
 
+function makeCellularView() {
+  return {
+    kind: "STUIStatusBarCellularSignalView",
+    baseActive: WHITE,
+    baseInactive: CLEAR,
+  };
+}
+
+function makeBar() {
+  const bar = {
+    name: "statusbar",
+    normalColor: NORMAL,
+  };
+  bar.respondsToSelector_ = (s) => s === "styleAttributes";
+  bar.styleAttributes = () => ({ textColor: () => bar.normalColor });
+  return bar;
+}
+
+function makeStringView(text, bar) {
+  return {
+    kind: "STUIStatusBarStringView",
+    textValue: text,
+    textColorValue: bar.normalColor,
+    bar,
+    text() { return this.textValue; },
+    setTextColor_(value) { this.textColorValue = value; },
+    textColor() { return this.textColorValue; },
+    superview() { return this.bar; },
+    respondsToSelector_(s) {
+      return s === "text" || s === "textColor" || s === "setTextColor:" ||
+        s === "applyStyleAttributes:" || s === "setText:" ||
+        s === "setAttributedText:" || s === "superview";
+    },
+    applyStyleAttributes_(attributes) { this.textColorValue = attributes.textColor(); },
+  };
+}
+
 function createRuntime(options = {}) {
+  const bar = makeBar();
+  const wifiView = makeWifiView();
+  const cellularView = makeCellularView();
+  const networkLabel = makeStringView("5G", bar);
+  const clockLabel = makeStringView("9:41", bar);
   const state = {
     vpnOn: options.vpnOn ?? false,
     telephony: options.telephony ?? true,
     neStatus: options.neStatus ?? null,
     aggregator: options.aggregator ?? false,
-    statusClassAvailable: options.statusClassAvailable ?? true,
     logs: [],
     hooks: new Map(),
     timers: [],
     switches: [],
     now: 0,
-    views: options.views ?? [makeView()],
-    errors: [],
+    bar,
+    views: [wifiView, cellularView, networkLabel, clockLabel],
+    wifiView,
+    cellularView,
+    networkLabel,
+    clockLabel,
   };
   const reg = (cls, sel, fn) => {
     if (!state.hooks.has(cls)) state.hooks.set(cls, new Map());
@@ -87,7 +137,7 @@ function createRuntime(options = {}) {
     };
   }
   if (state.aggregator) {
-    const A = {
+    classes.SBStatusBarStateAggregator = {
       respondsToSelector_(s) { return s === "sharedInstance"; },
       sharedInstance() {
         return {
@@ -106,9 +156,9 @@ function createRuntime(options = {}) {
         };
       },
     };
-    classes.SBStatusBarStateAggregator = A;
   }
-  if (state.statusClassAvailable) classes.STUIStatusBarSignalView = {};
+  if (options.wifiClassAvailable ?? true) classes.STUIStatusBarWifiSignalView = {};
+  if (options.stringClassAvailable ?? true) classes.STUIStatusBarStringView = {};
   classes.NSBundle = {
     bundleWithPath_() { return { load() { return false; } }; },
   };
@@ -122,8 +172,7 @@ function createRuntime(options = {}) {
       state.timers.push({ at: state.now + seconds, every: null, fn });
     },
     every(seconds, fn) {
-      const t = { at: state.now + seconds, every: seconds, fn };
-      state.timers.push(t);
+      state.timers.push({ at: state.now + seconds, every: seconds, fn });
       return () => {};
     },
     pref() { return undefined; },
@@ -152,93 +201,161 @@ function createRuntime(options = {}) {
   }
 
   function getter(view, sel) {
-    let result = sel === "activeColor" ? WHITE : CLEAR;
-    for (const cls of ["STUIStatusBarSignalView", "_UIStatusBarSignalView"]) {
-      const fn = state.hooks.get(cls)?.get(sel);
-      if (fn) {
-        const orig = () => result;
-        result = fn(view, orig);
-      }
-    }
+    let result = sel === "activeColor" ? view.baseActive : view.baseInactive;
+    const fn = state.hooks.get(view.kind)?.get(sel);
+    if (fn) result = fn(view, () => result);
     return result;
   }
 
-  return { state, advance, getter, classes };
+  function applyStyle(view, normalColor) {
+    const base = (attributes) => { view.textColorValue = attributes.textColor(); };
+    const fn = state.hooks.get(view.kind)?.get("applyStyleAttributes:");
+    const attributes = { textColor: () => normalColor };
+    if (fn) fn(view, base, attributes);
+    else base(attributes);
+  }
+
+  function setText(view, text) {
+    const base = (value) => { view.textValue = value; };
+    const fn = state.hooks.get(view.kind)?.get("setText:");
+    if (fn) fn(view, base, text);
+    else base(text);
+  }
+
+  return { state, advance, getter, applyStyle, setText, classes };
+}
+
+function assertOnlyWifiHooked(rt) {
+  assert.equal(rt.state.hooks.has("STUIStatusBarSignalView"), false);
+  assert.equal(rt.state.hooks.has("STUIStatusBarCellularSignalView"), false);
+  assert.ok(rt.state.hooks.get("STUIStatusBarWifiSignalView")?.has("activeColor"));
+  assert.ok(rt.state.hooks.get("STUIStatusBarStringView")?.has("applyStyleAttributes:"));
 }
 
 function testInitialOnAndOff() {
   const rt = createRuntime({ vpnOn: true });
   rt.advance(0.3);
-  assert.equal(rt.state.hooks.get("STUIStatusBarSignalView").get("activeColor")(rt.state.views[0], () => WHITE).name, "green");
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "green");
-  assert.equal(rt.getter(rt.state.views[0], "inactiveColor").name, "green");
-  assert.equal(rt.getter(rt.state.views[0], "inactiveColor").alpha, 0.35);
-  assert.ok(rt.state.views[0].updates > 0, "repaint runs when VPN is already on at boot");
-  assert.ok(rt.state.logs.some(l => l.includes("VPN connected")));
+  assertOnlyWifiHooked(rt);
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "green");
+  assert.equal(rt.getter(rt.state.wifiView, "inactiveColor").name, "green");
+  assert.equal(rt.getter(rt.state.wifiView, "inactiveColor").alpha, 0.35);
+  assert.equal(rt.getter(rt.state.cellularView, "activeColor").name, "white");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "green");
+  assert.equal(rt.state.clockLabel.textColorValue.name, "normal");
+  assert.ok(rt.state.wifiView.updates > 0, "Wi-Fi icon repaint runs when VPN is already on at boot");
+  assert.ok(rt.state.logs.some(l => l.includes("4G/5G and Wi-Fi icons green")));
+
   rt.state.vpnOn = false;
   rt.advance(0.5);
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "white");
-  assert.equal(rt.getter(rt.state.views[0], "inactiveColor").name, "clear");
-  assert.ok(rt.state.logs.some(l => l.includes("signal colours restored")));
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "white");
+  assert.equal(rt.getter(rt.state.cellularView, "activeColor").name, "white");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "normal");
+  assert.equal(rt.state.clockLabel.textColorValue.name, "normal");
+  assert.ok(rt.state.logs.some(l => l.includes("colours restored")));
 }
 
 function testStartsOff() {
   const rt = createRuntime({ vpnOn: false });
   rt.advance(0.5);
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "white");
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "white");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "normal");
   rt.state.vpnOn = true;
   rt.advance(0.5);
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "green");
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "green");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "green");
+  assert.equal(rt.getter(rt.state.cellularView, "activeColor").name, "white");
+}
+
+function testStyleAndTextChanges() {
+  const rt = createRuntime({ vpnOn: true });
+  rt.advance(0.3);
+
+  // The system reapplies the normal white style while the VPN is on.
+  rt.applyStyle(rt.state.networkLabel, WHITE);
+  assert.equal(rt.state.networkLabel.textColorValue.name, "green");
+  rt.applyStyle(rt.state.clockLabel, WHITE);
+  assert.equal(rt.state.clockLabel.textColorValue.name, "white");
+
+  // The cellular type changes from 5G to 4G while the VPN is on.
+  rt.setText(rt.state.networkLabel, "4G");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "green");
+
+  // The system changes the whole status bar style to dark text.
+  rt.state.bar.normalColor = DARK;
+  rt.applyStyle(rt.state.networkLabel, DARK);
+  assert.equal(rt.state.networkLabel.textColorValue.name, "green");
+
+  // Turning the VPN off puts back the status bar's current (dark) style colour.
+  rt.state.vpnOn = false;
+  rt.advance(0.5);
+  assert.equal(rt.state.networkLabel.textColorValue.name, "dark");
+  rt.applyStyle(rt.state.networkLabel, DARK);
+  assert.equal(rt.state.networkLabel.textColorValue.name, "dark");
 }
 
 function testSwitch() {
   const rt = createRuntime({ vpnOn: true });
   rt.advance(0.3);
   rt.state.switches[0](false);
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "white");
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "white");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "normal");
   rt.state.switches[0](true);
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "green");
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "green");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "green");
 }
 
 function testNetworkExtensionFallback() {
   const rt = createRuntime({ vpnOn: true, telephony: false, neStatus: 3 });
   rt.advance(0.3);
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "green");
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "green");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "green");
   rt.state.neStatus = 1;
   rt.advance(0.5);
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "white");
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "white");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "normal");
 }
 
 function testStatusKitFallback() {
   const rt = createRuntime({ vpnOn: true, telephony: false, aggregator: true });
   rt.advance(0.3);
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "green");
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "green");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "green");
   rt.state.vpnOn = false;
   rt.advance(0.5);
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "white");
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "white");
+  assert.equal(rt.state.networkLabel.textColorValue.name, "normal");
 }
 
 function testLateClass() {
-  const rt = createRuntime({ vpnOn: true, statusClassAvailable: false });
+  const rt = createRuntime({
+    vpnOn: true,
+    wifiClassAvailable: false,
+    stringClassAvailable: false,
+  });
   rt.advance(0.3);
   assert.equal(rt.state.hooks.size, 0);
-  rt.classes.STUIStatusBarSignalView = {};
+  rt.classes.STUIStatusBarWifiSignalView = {};
   rt.advance(0.5);
-  assert.ok(rt.state.hooks.get("STUIStatusBarSignalView")?.has("activeColor"));
-  assert.equal(rt.getter(rt.state.views[0], "activeColor").name, "green");
+  assert.ok(rt.state.hooks.get("STUIStatusBarWifiSignalView")?.has("activeColor"));
+  assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "green");
+  rt.classes.STUIStatusBarStringView = {};
+  rt.advance(0.5);
+  assert.ok(rt.state.hooks.get("STUIStatusBarStringView")?.has("setText:"));
+  assert.equal(rt.state.networkLabel.textColorValue.name, "green");
 }
 
 for (const [name, fn] of Object.entries({
-  testInitialOnAndOff, testStartsOff, testSwitch,
+  testInitialOnAndOff, testStartsOff, testStyleAndTextChanges, testSwitch,
   testNetworkExtensionFallback, testStatusKitFallback, testLateClass,
 })) {
   fn();
   console.log("ok -", name);
 }
 
-// Static source checks
 assert.ok(source.includes('hook(name, "activeColor"'));
 assert.ok(source.includes('hook(name, "inactiveColor"'));
-assert.ok(source.includes("STUIStatusBarSignalView"));
-assert.ok(source.includes("_UIStatusBarSignalView"));
+assert.ok(source.includes("STUIStatusBarWifiSignalView"));
+assert.ok(source.includes("STUIStatusBarStringView"));
+assert.ok(source.includes("isNetworkText"));
+assert.ok(!source.includes('["STUIStatusBarSignalView", "_UIStatusBarSignalView"]'));
 console.log("all mock runtime checks passed");

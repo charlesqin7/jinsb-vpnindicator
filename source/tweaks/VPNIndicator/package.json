@@ -1,9 +1,9 @@
 {
   "id": "com.charlesqin7.vpnindicator",
   "name": "VPNIndicator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "charlesqin7",
   "section": "Status Bar",
-  "description": "VPN 连接时将 Wi-Fi 和蜂窝信号图标变为绿色，断开后恢复原色。 / Turns the Wi-Fi and cellular signal icons green while a VPN is connected.",
+  "description": "VPN 连接时将 4G/5G 网络类型标识和 Wi-Fi 图标变为绿色，断开后恢复原色。 / Turns the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected.",
   "prefs": []
 }
