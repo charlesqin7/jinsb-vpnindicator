@@ -1,13 +1,14 @@
 # charlesqin7's jinsb Source
 
-一个 [jinsb](https://github.com/34306/jinsb) 的 JS 插件源，包含两个独立插件：
+一个 [jinsb](https://github.com/34306/jinsb) 的 JS 插件源，包含三个独立插件：
 
 | 插件 | 版本 | 功能 |
 |---|---|---|
 | **VPNIndicator** | 1.1.1 | VPN 开启时，把 4G/5G 网络类型标识和 Wi-Fi 图标变成绿色；断开后恢复原色 |
 | **2nd Plus** | 1.0.0 | 内置 2nd 的独立脚本版：状态栏时钟下方显示时间 + 日期，支持中文星期和农历 |
+| **NetHUD Adaptive** | 1.0.0 | 让内置 NetHUD 顶部一行的文字颜色跟随当前可见状态栏，修复浅色页面上的白字 |
 
-<img src="source/tweaks/VPNIndicator/icon.png" width="96" alt="VPNIndicator"> <img src="source/tweaks/SecondPlus/icon.png" width="96" alt="2nd Plus">
+<img src="source/tweaks/VPNIndicator/icon.png" width="96" alt="VPNIndicator"> <img src="source/tweaks/SecondPlus/icon.png" width="96" alt="2nd Plus"> <img src="source/tweaks/NetHUDAdaptive/icon.png" width="96" alt="NetHUD Adaptive">
 
 ## 源地址
 
@@ -17,7 +18,7 @@
 https://charlesqin7.github.io/jinsb-vpnindicator
 ```
 
-刷新源后会同时看到 **VPNIndicator** 和 **2nd Plus** 两个插件。它们互相独立，可以只装其中一个。
+刷新源后会同时看到这三个插件。它们互相独立，可以只装需要的。
 
 ---
 
@@ -134,10 +135,59 @@ VPN connected: 4G/5G and Wi-Fi icons green
 
 ---
 
+## NetHUD Adaptive
+
+修复 jinsb 内置 NetHUD“一条线在屏幕顶部”布局的文字颜色问题：浅色页面上 NetHUD 仍然显示白字、深色页面上颜色不跟着切换时使用。
+
+这是**内置 NetHUD 的配套颜色修正插件**，不替代 NetHUD 的测速和绘图。测速依赖原生代码里的 `getifaddrs`，jinsb 的 JS 脚本运行时只提供 `cls` / 消息调用，不能直接调用这个 C 函数，所以内置 NetHUD 要继续开启。
+
+### 安装与使用
+
+1. 确认 jinsb 内置 **NetHUD** 已打开，布局为 **One line at the top**（普通 iPhone 上选 Automatic 就是这个布局）。
+2. jinsb → **Sources**：刷新源，安装 **NetHUD Adaptive**。
+3. 回到 **Tweaks**，打开 **NetHUD Adaptive**。
+4. 完全关闭 jinsb 再重新打开并 Inject，让新脚本加载。
+
+不需要关闭内置 NetHUD。本插件只改那一行文字的颜色，不改变速度数值、位置、字号或布局。iPhone Duo 的“Beside the bell”布局不适用，本插件只在普通 iPhone / iPad 上显示。
+
+### 设置
+
+| 设置 | 默认值 | 说明 |
+|---|---|---|
+| Text colour | Auto | Auto 跟随当前可见状态栏的文字颜色；White / Black 强制固定颜色 |
+
+### 原理
+
+旧实现从“最后更新的 `STUIStatusBarStringView`”取颜色。应用页出现时，主屏那条状态栏仍然存在，并且可能后套用白色样式，NetHUD 就会在浅色页面上拿到白色。锁屏可能没有可供取色的标签，也会不更新。
+
+本插件：
+
+- 在当前屏幕中间、可见且窗口层级最高的 `STUIStatusBar` 上读取 `styleAttributes.textColor`；
+- hook `STUIStatusBar` 的 `setStyleAttributes:` 与 `STUIStatusBarStringView` 的 `applyStyleAttributes:`，样式变化时修正；
+- 每秒再核对一次作为兜底；
+- 通过 `↑ … B/s ↓ … B/s` 文本在高层级窗口里找到内置 NetHUD 的标签，再用 `setTextColor:` 上色。
+
+相关上游修复讨论见 [34306/jinsb PR #55](https://github.com/34306/jinsb/pull/55)。
+
+### 排错
+
+日志里搜索 `NetHUD Adaptive`，正常会看到：
+
+```
+NetHUD Adaptive: ready | colour=Auto | keep the built-in NetHUD on and in its one-line form
+NetHUD Adaptive: hooks style-bar+string | colour=Auto
+NetHUD Adaptive: found the built-in NetHUD readout
+NetHUD Adaptive: following the visible status bar
+```
+
+如果没有 `found the built-in NetHUD readout`，检查内置 NetHUD 是否打开、是否设置为“一条线在顶部”，或者强制选 White / Black 测试。如果只有 `no style hook yet; the timer will keep checking`，自动模式会退回到每秒检查一次。
+
+---
+
 ## 要求
 
 - jinsb（iOS 27.0–27.2.1）。
-- 两个插件都是纯 jinsb JS 脚本，不是传统 Cydia / Sileo deb，也无需重新编译 jinsb。
+- 三个插件都是纯 jinsb JS 脚本，不是传统 Cydia / Sileo deb，也无需重新编译 jinsb；NetHUD Adaptive 需要保留内置 NetHUD 运行。
 - 使用 SpringBoard / SystemStatusUI / UIKit 的私有类；不同 iOS 版本如果改了类名或实现，需要根据 jinsb 日志调整。
 
 ## 目录
@@ -148,12 +198,14 @@ source/                         jinsb 源工程
   icon.png
   tweaks/VPNIndicator/          VPN 状态栏着色插件
   tweaks/SecondPlus/            2nd Plus 时钟 + 日期 + 农历插件
+  tweaks/NetHUDAdaptive/        NetHUD 颜色自适应插件
 docs/                           make_source.py 生成的静态源，GitHub Pages 从这里发布
   repo.json
   packages/
   icons/
 tests/tweak.test.mjs            VPNIndicator 的 Node 模拟测试
 tests/secondplus.test.mjs       2nd Plus 的 Node 模拟测试
+tests/nethudadaptive.test.mjs   NetHUD Adaptive 的 Node 模拟测试
 ```
 
 `docs/` 由 jinsb 自带的 `tools/make_source.py` 生成，不要直接手改。
@@ -163,16 +215,18 @@ tests/secondplus.test.mjs       2nd Plus 的 Node 模拟测试
 ```sh
 node tests/tweak.test.mjs
 node tests/secondplus.test.mjs
+node tests/nethudadaptive.test.mjs
 python3 /path/to/jinsb/tools/make_source.py source -o docs
 ```
 
-测试只模拟了 jinsb 的脚本运行时以及用到的 Foundation/UIKit 接口，覆盖 hook 返回值语义、中文星期/农历标记替换、失败回退、设置修改与开关切换；它们不能替代 iOS 27 真机验证。
+测试只模拟了 jinsb 的脚本运行时以及用到的 Foundation/UIKit 接口，覆盖 hook 返回值语义、中文星期/农历标记替换、状态栏选择与颜色切换、失败回退、设置修改与开关切换；它们不能替代 iOS 27 真机验证。
 
 ## 排错
 
 jinsb 日志里：
 
 - VPNIndicator 搜索 `VPNIndicator` / `VPN state` / `VPN connected`。
+- NetHUD Adaptive 搜索 `NetHUD Adaptive`：正常有 `ready`、`found the built-in NetHUD readout` 和 `following the visible status bar`。
 - 2nd Plus 搜索 `2nd Plus`，启动时正常会有一行：
 
 ```
@@ -191,11 +245,14 @@ https://raw.githubusercontent.com/charlesqin7/jinsb-vpnindicator/main/docs
 
 2nd Plus 是基于 [34306/jinsb](https://github.com/34306/jinsb) 中 `tweak_sources/2nd` 的思路和逻辑做的独立 JavaScript 移植。
 
+NetHUD Adaptive 针对 jinsb 内置 `NetHUD` 的颜色来源问题做了独立 JS 配套修正；测速代码仍由内置 NetHUD 提供。
+
 ---
 
-**English:** A jinsb JS tweak source with two standalone plugins:
+**English:** A jinsb JS tweak source with three standalone plugins:
 
 - **VPNIndicator** — turns the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected, leaving cellular signal bars untouched.
 - **2nd Plus** — a standalone script port of the built-in 2nd clock/date tweak with Chinese weekday and lunar-calendar tokens (`{weekday}`, `{lunar}`, `{lunarShort}`, …), plus the usual Unicode date patterns. Disable the built-in 2nd and any other 2nd Clock Fix plugin before enabling it.
+- **NetHUD Adaptive** — keeps the built-in NetHUD one-line readout legible by taking its colour from the status bar that is actually visible (light pages get dark text, dark pages get white text), with optional White/Black overrides. Keep the built-in NetHUD enabled in its one-line layout; this is a colour companion, not a speed replacement.
 
 Add `https://charlesqin7.github.io/jinsb-vpnindicator` in jinsb's Sources tab. Pure JavaScript; no compiled binary.

@@ -1,7 +1,19 @@
 {
  "name": "charlesqin7's jinsb Source",
- "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on) and 2nd Plus (clock + date with Chinese weekday and lunar calendar).",
+ "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on), 2nd Plus (clock + date with Chinese weekday and lunar calendar), and NetHUD Adaptive (built-in NetHUD text colour follows the visible status bar).",
  "packages": [
+  {
+   "id": "com.charlesqin7.nethudadaptive",
+   "name": "NetHUD Adaptive",
+   "version": "1.0.0",
+   "author": "charlesqin7",
+   "description": "让 jinsb 内置 NetHUD 顶部一行的文字颜色跟随当前可见的状态栏（浅色页面自动变深色），并支持手动白色或黑色。内置 NetHUD 需要保持开启并使用一条线在顶部的布局。 / Makes the built-in NetHUD's top line adapt its text colour to the visible status bar.",
+   "section": "Status Bar",
+   "only": "bar",
+   "file": "packages/com.charlesqin7.nethudadaptive-1.0.0.json",
+   "sha256": "e3606bfda39ecff7283ee288059a5e1a3141b0b39ac0111c6388cb8be32ce4ea",
+   "icon": "icons/com.charlesqin7.nethudadaptive.png"
+  },
   {
    "id": "com.charlesqin7.secondplus",
    "name": "2nd Plus",

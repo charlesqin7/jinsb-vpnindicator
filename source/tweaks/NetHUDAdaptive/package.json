@@ -1,0 +1,14 @@
+{
+  "id": "com.charlesqin7.nethudadaptive",
+  "name": "NetHUD Adaptive",
+  "version": "1.0.0",
+  "author": "charlesqin7",
+  "section": "Status Bar",
+  "only": "bar",
+  "description": "让 jinsb 内置 NetHUD 顶部一行的文字颜色跟随当前可见的状态栏（浅色页面自动变深色），并支持手动白色或黑色。内置 NetHUD 需要保持开启并使用一条线在顶部的布局。 / Makes the built-in NetHUD's top line adapt its text colour to the visible status bar.",
+  "prefs": [
+    { "key": "colorMode", "title": "Text colour", "kind": "choice", "default": "Auto", "options": ["Auto", "White", "Black"] },
+    { "kind": "note", "title": "这是内置 NetHUD 的配套颜色修正，不替代测速。请保持内置 NetHUD 开启，并使用“一条线在顶部”（普通 iPhone 上 Automatic 就是这种布局）。" },
+    { "kind": "note", "title": "Auto 会读取屏幕中间可见状态栏的文字颜色，浅色页面用深色字、深色页面用白色字。若个别页面仍不理想，可手动选择 White 或 Black。" }
+  ]
+}

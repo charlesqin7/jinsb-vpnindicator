@@ -1,5 +1,5 @@
 {
   "name": "charlesqin7's jinsb Source",
-  "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on) and 2nd Plus (clock + date with Chinese weekday and lunar calendar).",
+  "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on), 2nd Plus (clock + date with Chinese weekday and lunar calendar), and NetHUD Adaptive (built-in NetHUD text colour follows the visible status bar).",
   "icon": "icon.png"
 }
