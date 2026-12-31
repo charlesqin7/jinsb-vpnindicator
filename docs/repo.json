@@ -10,7 +10,7 @@
    "description": "VPN 连接时将 Wi-Fi 和蜂窝信号图标变为绿色，断开后恢复原色。 / Turns the Wi-Fi and cellular signal icons green while a VPN is connected.",
    "section": "Status Bar",
    "file": "packages/com.charlesqin7.vpnindicator-1.0.0.json",
-   "sha256": "ad2958067cb7af08be5b5080387ffad01d0e992ab37fb56a546247661a5cfdb6",
+   "sha256": "884871f8abc76e79fe702ac4e5f59b6347b26f0b1506424f77bc7a9846b9e4c9",
    "icon": "icons/com.charlesqin7.vpnindicator.png"
   }
  ],

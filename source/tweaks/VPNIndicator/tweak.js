@@ -92,9 +92,12 @@ function initDetection() {
     const T = cls("SBTelephonyManager");
     if (T) {
       try {
-        telephony = T.sharedTelephonyManager();
-      } catch (e) {
-        try { telephony = T.sharedInstance(); } catch (e2) {}
+        if (T.respondsToSelector_("sharedTelephonyManager")) telephony = T.sharedTelephonyManager();
+      } catch (e) {}
+      if (!telephony) {
+        try {
+          if (T.respondsToSelector_("sharedInstance")) telephony = T.sharedInstance();
+        } catch (e) {}
       }
       if (telephony) {
         try {
@@ -112,9 +115,13 @@ function initDetection() {
       const A = cls(names[i]);
       if (!A) continue;
       let agg = null;
-      try { agg = A.sharedInstance(); } catch (e) {}
+      try {
+        if (A.respondsToSelector_("sharedInstance")) agg = A.sharedInstance();
+      } catch (e) {}
       if (!agg) {
-        try { agg = A.sharedAggregator(); } catch (e2) {}
+        try {
+          if (A.respondsToSelector_("sharedAggregator")) agg = A.sharedAggregator();
+        } catch (e2) {}
       }
       if (agg) aggregators.push({ name: names[i], object: agg });
     } catch (e3) {}

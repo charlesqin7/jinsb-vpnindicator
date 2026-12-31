@@ -60,6 +60,7 @@ function createRuntime(options = {}) {
   };
   if (state.telephony) {
     classes.SBTelephonyManager = {
+      respondsToSelector_(s) { return s === "sharedTelephonyManager"; },
       sharedTelephonyManager() {
         return {
           respondsToSelector_(s) { return s === "isUsingVPNConnection"; },
@@ -87,6 +88,7 @@ function createRuntime(options = {}) {
   }
   if (state.aggregator) {
     const A = {
+      respondsToSelector_(s) { return s === "sharedInstance"; },
       sharedInstance() {
         return {
           respondsToSelector_(s) { return s === "_statusBarData"; },
