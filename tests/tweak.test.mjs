@@ -22,26 +22,32 @@ const NORMAL = color("normal", 1);
 const DARK = color("dark", 1);
 const CLEAR = color("clear", 0);
 
-function makeWifiView() {
+const SIGNAL_PARENTS = {
+  STUIStatusBarSignalView: [],
+  STUIStatusBarWifiSignalIconView: ["STUIStatusBarSignalView"],
+  STUIStatusBarWifiSignalView: ["STUIStatusBarSignalView"],
+  STUIStatusBarCellularSignalView: ["STUIStatusBarSignalView"],
+};
+
+function kindOf(kind, name) {
+  if (kind === name) return true;
+  const parents = SIGNAL_PARENTS[kind] || [];
+  return parents.includes(name);
+}
+
+function makeSignalView(kind) {
   return {
-    kind: "STUIStatusBarWifiSignalView",
+    kind,
     baseActive: WHITE,
     baseInactive: CLEAR,
     updates: 0, changes: 0, layouts: 0,
+    isKindOfClass_(name) { return kindOf(this.kind, name); },
     respondsToSelector_(s) {
       return s === "_colorsDidChange" || s === "_updateActiveBars" || s === "setNeedsLayout";
     },
     _colorsDidChange() { this.changes++; },
     _updateActiveBars() { this.updates++; },
     setNeedsLayout() { this.layouts++; },
-  };
-}
-
-function makeCellularView() {
-  return {
-    kind: "STUIStatusBarCellularSignalView",
-    baseActive: WHITE,
-    baseInactive: CLEAR,
   };
 }
 
@@ -76,8 +82,9 @@ function makeStringView(text, bar) {
 
 function createRuntime(options = {}) {
   const bar = makeBar();
-  const wifiView = makeWifiView();
-  const cellularView = makeCellularView();
+  const wifiView = makeSignalView("STUIStatusBarWifiSignalIconView");
+  const legacyWifiView = makeSignalView("STUIStatusBarWifiSignalView");
+  const cellularView = makeSignalView("STUIStatusBarCellularSignalView");
   const networkLabel = makeStringView("5G", bar);
   const clockLabel = makeStringView("9:41", bar);
   const state = {
@@ -91,8 +98,9 @@ function createRuntime(options = {}) {
     switches: [],
     now: 0,
     bar,
-    views: [wifiView, cellularView, networkLabel, clockLabel],
+    views: [wifiView, legacyWifiView, cellularView, networkLabel, clockLabel],
     wifiView,
+    legacyWifiView,
     cellularView,
     networkLabel,
     clockLabel,
@@ -157,7 +165,10 @@ function createRuntime(options = {}) {
       },
     };
   }
-  if (options.wifiClassAvailable ?? true) classes.STUIStatusBarWifiSignalView = {};
+  if (options.signalClassAvailable ?? true) classes.STUIStatusBarSignalView = {};
+  classes.STUIStatusBarWifiSignalIconView = {};
+  classes.STUIStatusBarWifiSignalView = {};
+  classes.STUIStatusBarCellularSignalView = {};
   if (options.stringClassAvailable ?? true) classes.STUIStatusBarStringView = {};
   classes.NSBundle = {
     bundleWithPath_() { return { load() { return false; } }; },
@@ -166,7 +177,7 @@ function createRuntime(options = {}) {
   const sandbox = {
     log(...args) { state.logs.push(args.map(String).join(" ")); },
     cls(name) { return Object.prototype.hasOwnProperty.call(classes, name) ? classes[name] : null; },
-    views(name) { return state.views.filter(v => name === v.kind); },
+    views(name) { return state.views.filter(v => kindOf(v.kind, name)); },
     hook(cls, sel, fn) { return reg(cls, sel, fn); },
     after(seconds, fn) {
       state.timers.push({ at: state.now + seconds, every: null, fn });
@@ -202,8 +213,11 @@ function createRuntime(options = {}) {
 
   function getter(view, sel) {
     let result = sel === "activeColor" ? view.baseActive : view.baseInactive;
-    const fn = state.hooks.get(view.kind)?.get(sel);
-    if (fn) result = fn(view, () => result);
+    const chain = [view.kind, ...(SIGNAL_PARENTS[view.kind] || [])];
+    for (const clsName of chain) {
+      const fn = state.hooks.get(clsName)?.get(sel);
+      if (fn) result = fn(view, () => result);
+    }
     return result;
   }
 
@@ -226,9 +240,11 @@ function createRuntime(options = {}) {
 }
 
 function assertOnlyWifiHooked(rt) {
-  assert.equal(rt.state.hooks.has("STUIStatusBarSignalView"), false);
+  assert.ok(rt.state.hooks.get("STUIStatusBarSignalView")?.has("activeColor"));
+  assert.ok(rt.state.hooks.get("STUIStatusBarSignalView")?.has("inactiveColor"));
+  assert.equal(rt.state.hooks.has("STUIStatusBarWifiSignalView"), false);
+  assert.equal(rt.state.hooks.has("STUIStatusBarWifiSignalIconView"), false);
   assert.equal(rt.state.hooks.has("STUIStatusBarCellularSignalView"), false);
-  assert.ok(rt.state.hooks.get("STUIStatusBarWifiSignalView")?.has("activeColor"));
   assert.ok(rt.state.hooks.get("STUIStatusBarStringView")?.has("applyStyleAttributes:"));
 }
 
@@ -237,6 +253,7 @@ function testInitialOnAndOff() {
   rt.advance(0.3);
   assertOnlyWifiHooked(rt);
   assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "green");
+  assert.equal(rt.getter(rt.state.legacyWifiView, "activeColor").name, "green");
   assert.equal(rt.getter(rt.state.wifiView, "inactiveColor").name, "green");
   assert.equal(rt.getter(rt.state.wifiView, "inactiveColor").alpha, 0.35);
   assert.equal(rt.getter(rt.state.cellularView, "activeColor").name, "white");
@@ -248,6 +265,7 @@ function testInitialOnAndOff() {
   rt.state.vpnOn = false;
   rt.advance(0.5);
   assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "white");
+  assert.equal(rt.getter(rt.state.legacyWifiView, "activeColor").name, "white");
   assert.equal(rt.getter(rt.state.cellularView, "activeColor").name, "white");
   assert.equal(rt.state.networkLabel.textColorValue.name, "normal");
   assert.equal(rt.state.clockLabel.textColorValue.name, "normal");
@@ -329,14 +347,14 @@ function testStatusKitFallback() {
 function testLateClass() {
   const rt = createRuntime({
     vpnOn: true,
-    wifiClassAvailable: false,
+    signalClassAvailable: false,
     stringClassAvailable: false,
   });
   rt.advance(0.3);
   assert.equal(rt.state.hooks.size, 0);
-  rt.classes.STUIStatusBarWifiSignalView = {};
+  rt.classes.STUIStatusBarSignalView = {};
   rt.advance(0.5);
-  assert.ok(rt.state.hooks.get("STUIStatusBarWifiSignalView")?.has("activeColor"));
+  assert.ok(rt.state.hooks.get("STUIStatusBarSignalView")?.has("activeColor"));
   assert.equal(rt.getter(rt.state.wifiView, "activeColor").name, "green");
   rt.classes.STUIStatusBarStringView = {};
   rt.advance(0.5);
@@ -355,7 +373,8 @@ for (const [name, fn] of Object.entries({
 assert.ok(source.includes('hook(name, "activeColor"'));
 assert.ok(source.includes('hook(name, "inactiveColor"'));
 assert.ok(source.includes("STUIStatusBarWifiSignalView"));
+assert.ok(source.includes("STUIStatusBarWifiSignalIconView"));
+assert.ok(source.includes("isWifiSignalView(self)"));
 assert.ok(source.includes("STUIStatusBarStringView"));
 assert.ok(source.includes("isNetworkText"));
-assert.ok(!source.includes('["STUIStatusBarSignalView", "_UIStatusBarSignalView"]'));
 console.log("all mock runtime checks passed");

@@ -38,7 +38,7 @@ https://charlesqin7.github.io/jinsb-vpnindicator
   - 首选 `SBTelephonyManager` 的 `isUsingVPNConnection`；
   - 回退到 StatusKit 状态栏聚合器里的 VPN entry；
   - 再回退到 `NEVPNManager` 的 `connection.status`（个人 VPN 配置）。
-- Wi-Fi 图标：hook `STUIStatusBarWifiSignalView` 的 `activeColor` / `inactiveColor` getter（同时兼容旧版 `_UIStatusBarWifiSignalView`）：
+- Wi-Fi 图标：在 `STUIStatusBarSignalView` 基类上 hook `activeColor` / `inactiveColor` getter，并在 hook 里只对 Wi-Fi 视图生效（iOS 27 的新 `STUIStatusBarWifiSignalIconView`、旧版 `STUIStatusBarWifiSignalView`，以及更早的 `_UIStatusBarWifiSignalView`）。这样既覆盖 iOS 27 的新 Wi-Fi 图标类，也不会给蜂窝信号格染色：
   - VPN 开启：返回系统绿色 / 35% 透明度的绿色；
   - VPN 关闭或插件被关闭：原样调用系统 getter，颜色由系统自己管理。
 - 4G/5G 标识：`STUIStatusBarStringView` 是系统网络类型文字使用的 UILabel 子类。hook 它的 `applyStyleAttributes:`、`setText:`、`setAttributedText:`，在网络类型文字（4G、5G、LTE、3G 等）出现或系统重新套用样式时把 `textColor` 设为绿色；状态切换时直接给所有网络类型标签重新上色，关闭时从所在状态栏的 `styleAttributes.textColor` 取回系统原色。
@@ -79,7 +79,7 @@ python3 /path/to/jinsb/tools/make_source.py source -o docs
 打开 jinsb 的日志，搜索 `VPNIndicator`、`VPN state`、`VPN connected` 或 `hooked`。正常情况下应该能看到类似：
 
 ```
-VPNIndicator: detectors telephony statuskit(1) NetworkExtension | wifi STUIStatusBarWifiSignalView | text STUIStatusBarStringView
+VPNIndicator: detectors telephony statuskit(1) NetworkExtension | signal STUIStatusBarSignalView | text STUIStatusBarStringView
 VPN state: off | telephony false statuskit false extension false
 VPN connected: 4G/5G and Wi-Fi icons green
 ```

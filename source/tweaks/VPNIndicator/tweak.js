@@ -1,8 +1,10 @@
 // VPNIndicator for jinsb
 // Colours the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected.
 //
-// - Wi-Fi icon: iOS draws it with STUIStatusBarWifiSignalView. Its activeColor /
-//   inactiveColor getters are answered with green while the VPN is on.
+// - Wi-Fi icon: iOS draws it with a STUIStatusBarSignalView subclass. On iOS 27
+//   that is the new STUIStatusBarWifiSignalIconView; older systems use
+//   STUIStatusBarWifiSignalView. The base class's activeColor / inactiveColor
+//   getters are hooked and only Wi-Fi views are answered with green.
 // - 4G/5G label: the cellular network type is an STUIStatusBarStringView. Its text
 //   colour is overridden after the system applies style attributes / new text, and
 //   when the VPN state changes. Turning the VPN off restores the status bar's own
@@ -11,7 +13,12 @@
 //
 // When the tweak is switched off, its hooks and repaint leave every colour alone.
 
-const WIFI_CLASSES = ["STUIStatusBarWifiSignalView", "_UIStatusBarWifiSignalView"];
+const SIGNAL_CLASSES = ["STUIStatusBarSignalView", "_UIStatusBarSignalView"];
+const WIFI_VIEW_CLASSES = [
+  "STUIStatusBarWifiSignalIconView",   // iOS 27
+  "STUIStatusBarWifiSignalView",       // earlier iOS versions
+  "_UIStatusBarWifiSignalView",        // pre-SystemStatusUI
+];
 const STRING_CLASSES = ["STUIStatusBarStringView", "_UIStatusBarStringView"];
 const NETWORK_TEXT = /^(1x|GPRS|EDGE|3G|4G|LTE|5G|SAT)/i;
 
@@ -53,7 +60,16 @@ function ensureColors() {
 
 // ---------- hooks ----------
 
-function hookWifiClass(name) {
+function isWifiSignalView(view) {
+  for (let i = 0; i < WIFI_VIEW_CLASSES.length; i++) {
+    try {
+      if (view.isKindOfClass_(WIFI_VIEW_CLASSES[i])) return true;
+    } catch (e) {}
+  }
+  return false;
+}
+
+function hookSignalClass(name) {
   if (wifiHooks.indexOf(name) >= 0) return true;
   try {
     if (!cls(name)) return false;
@@ -65,7 +81,7 @@ function hookWifiClass(name) {
   let inactive = false;
   try {
     active = hook(name, "activeColor", function (self, orig) {
-      if (enabled && vpnActive && green) return green;
+      if (enabled && vpnActive && green && isWifiSignalView(self)) return green;
       return orig();
     });
   } catch (e) {
@@ -73,7 +89,7 @@ function hookWifiClass(name) {
   }
   try {
     inactive = hook(name, "inactiveColor", function (self, orig) {
-      if (enabled && vpnActive && greenDim) return greenDim;
+      if (enabled && vpnActive && greenDim && isWifiSignalView(self)) return greenDim;
       return orig();
     });
   } catch (e) {
@@ -130,7 +146,7 @@ function hookStringClass(name) {
 }
 
 function installHooks() {
-  for (let i = 0; i < WIFI_CLASSES.length; i++) hookWifiClass(WIFI_CLASSES[i]);
+  for (let i = 0; i < SIGNAL_CLASSES.length; i++) hookSignalClass(SIGNAL_CLASSES[i]);
   for (let i = 0; i < STRING_CLASSES.length; i++) hookStringClass(STRING_CLASSES[i]);
 }
 
@@ -204,11 +220,11 @@ function updateNetworkText(greenText) {
 
 // ---------- Wi-Fi icon ----------
 
-function repaintWifi() {
-  for (let i = 0; i < WIFI_CLASSES.length; i++) {
+function repaintSignals() {
+  for (let i = 0; i < SIGNAL_CLASSES.length; i++) {
     let list = [];
     try {
-      list = views(WIFI_CLASSES[i]);
+      list = views(SIGNAL_CLASSES[i]);
     } catch (e) {
       continue;
     }
@@ -226,7 +242,7 @@ function repaintWifi() {
 }
 
 function applyColors() {
-  repaintWifi();
+  repaintSignals();
   updateNetworkText(enabled && vpnActive);
 }
 
@@ -302,7 +318,7 @@ function initDetection() {
   log("VPNIndicator: detectors", telephonyReads ? "telephony" : "-",
       aggregators.length ? "statuskit(" + aggregators.length + ")" : "-",
       neClass ? "NetworkExtension" : "-",
-      "| wifi", wifiHooks.join(",") || "none",
+      "| signal", wifiHooks.join(",") || "none",
       "| text", textHooks.join(",") || "none");
 }
 
@@ -412,7 +428,7 @@ function boot() {
     const hadText = textHooks.length;
     if (!wifiHooks.length || !textHooks.length) installHooks();
     if (wifiHooks.length > hadWifi || textHooks.length > hadText) {
-      log("VPNIndicator: hooks", "wifi", wifiHooks.join(",") || "none",
+      log("VPNIndicator: hooks", "signal", wifiHooks.join(",") || "none",
           "| text", textHooks.join(",") || "none");
       if (enabled) applyColors();
     }

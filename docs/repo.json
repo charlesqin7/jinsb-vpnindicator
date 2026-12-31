@@ -5,12 +5,12 @@
   {
    "id": "com.charlesqin7.vpnindicator",
    "name": "VPNIndicator",
-   "version": "1.1.0",
+   "version": "1.1.1",
    "author": "charlesqin7",
    "description": "VPN 连接时将 4G/5G 网络类型标识和 Wi-Fi 图标变为绿色，断开后恢复原色。 / Turns the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected.",
    "section": "Status Bar",
-   "file": "packages/com.charlesqin7.vpnindicator-1.1.0.json",
-   "sha256": "3d61ce04e81fa5a522dde823bce37372b07052442ac12d5fbc73525dd597ef01",
+   "file": "packages/com.charlesqin7.vpnindicator-1.1.1.json",
+   "sha256": "13bcab8e21dbb1e799e9d28aaa75c06b45daff6e003b451b1deac2366b55f6ab",
    "icon": "icons/com.charlesqin7.vpnindicator.png"
   }
  ],
