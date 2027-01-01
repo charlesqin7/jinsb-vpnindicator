@@ -5,7 +5,7 @@
 | 插件 | 版本 | 功能 |
 |---|---|---|
 | **VPNIndicator** | 1.1.1 | VPN 开启时，把 4G/5G 网络类型标识和 Wi-Fi 图标变成绿色；断开后恢复原色 |
-| **2nd Plus** | 1.2.1 | 内置 2nd 的独立脚本版：状态栏时钟下方显示时间 + 日期，支持中文星期、农历、网速第三行，以及 GlobalRefresh-PiP 隐藏状态标记 |
+| **2nd Plus** | 1.3.0 | 内置 2nd 的独立脚本版：状态栏时钟下方显示时间 + 日期，支持中文星期、农历、可配置的网速第三行，以及 GlobalRefresh-PiP 隐藏状态标记 |
 | **NetHUD Adaptive** | 1.0.3 | 让内置 NetHUD 顶部一行的文字颜色跟随当前可见状态栏，修复浅色页面上的白字；内置标签被 2nd Plus 隐藏时停止扫描 |
 
 <img src="source/tweaks/VPNIndicator/icon.png" width="96" alt="VPNIndicator"> <img src="source/tweaks/SecondPlus/icon.png" width="96" alt="2nd Plus"> <img src="source/tweaks/NetHUDAdaptive/icon.png" width="96" alt="NetHUD Adaptive">
@@ -61,15 +61,15 @@ VPN connected: 4G/5G and Wi-Fi icons green
 - 状态栏时钟下方显示两行：时间 + 日期；
 - 日期格式支持 `EEEE` 等 Unicode 模式（日期区域为 `zh_CN`，`EEEE` 即“星期四”）；
 - 额外支持中文星期和农历格式标记：`{weekday}`、`{lunar}`、`{lunarShort}` 等；
-- 可选网络速度行：读取内置 NetHUD 已算好的速度，并入同一个状态栏标签，默认放在第三行；
-- 可选 **GlobalRefresh-PiP** 状态标记：默认只在该 App 的 PiP 正在运行但已隐藏时，在网速行末尾显示一个 `120Hz`；
+- 可选网络速度行：读取内置 NetHUD 已算好的速度，并入同一个状态栏标签，默认放在第三行；第三行可只显示上传、只显示下载、两者都显示或都不显示；
+- 可选 **GlobalRefresh-PiP** 状态标记：默认只在该 App 的 PiP 正在运行但已隐藏时显示一个 `120Hz`；`Third line` 模式下放在第三行末尾；
 - 设置改动立即生效。
 
 ### 安装
 
 1. jinsb → **Tweaks**：关闭内置的 **2nd**，以及其它来源的 **2nd Clock Fix** 插件，避免两个插件同时改时钟。要显示网速行，请保持内置 **NetHUD** 开启，布局选 **One line at the top**（普通 iPhone 上 Automatic 即为此布局）。
 2. jinsb → **Sources**：刷新源，安装 **2nd Plus**。
-3. 回到 **Tweaks**，打开 **2nd Plus**；`Network speed` 默认是 `Third line`，`GlobalRefresh PiP` 默认是 `Hidden only`。如果用网速行，建议关闭 **NetHUD Adaptive**（网速文字已经在状态栏标签里，不再需要它的取色轮询）。如果以前装过临时诊断插件 **PiP Probe**，请把它卸载/关闭，正式功能已并入 2nd Plus。
+3. 回到 **Tweaks**，打开 **2nd Plus**；`Network speed` 默认是 `Third line`，`Third line speeds` 默认是 `Both`，`GlobalRefresh PiP` 默认是 `Hidden only`。如果用网速行，建议关闭 **NetHUD Adaptive**（网速文字已经在状态栏标签里，不再需要它的取色轮询）。如果以前装过临时诊断插件 **PiP Probe**，请把它卸载/关闭，正式功能已并入 2nd Plus。
 4. 内置 2nd 的开关只决定“下次 Inject 启动哪些插件”。因此请**完全关闭 jinsb 再重新打开并 Inject**，让内置 2nd 不再运行，同时加载 2nd Plus。
 
 启动后状态栏时钟下方会显示：
@@ -92,6 +92,7 @@ VPN connected: 4G/5G and Wi-Fi icons green
 | Date size | 8 | 日期和网速行的字号，5–16 |
 | Time weight | Semibold | 时间字重：Regular / Medium / Semibold / Bold |
 | Network speed | Third line | Off / Third line（日期下方第三行）/ Date line（追加到日期行） |
+| Third line speeds | Both | `Third line` 模式下第三行显示哪些网速：Both（上传+下载）/ Upload only / Download only / None |
 | GlobalRefresh PiP | Hidden only | Off / Hidden only（只在 PiP 已隐藏时显示）/ Always（PiP 活跃就显示） |
 
 日期行和网速行的宽度有限，格式太长或加上 `120Hz` 后可能会挤到旁边的内容；可以缩短格式或调小 `Date size`。
@@ -140,7 +141,7 @@ VPN connected: 4G/5G and Wi-Fi icons green
 `Network speed` 三个选项：
 
 - `Off`：不显示网速，内置 NetHUD 顶部悬浮行保持原样。
-- `Third line`（默认）：在日期下方增加第三行 `↑ 1.25 KB/s  ↓ 3.40 MB/s`。字体与 `Date size` 相同，`numberOfLines` 从 2 改成 3。第三行会增加高度；如果灵动岛或状态栏把第三行裁切，请改用 `Date line`。
+- `Third line`（默认）：在日期下方增加第三行，内容由 `Third line speeds` 决定，默认是 `↑ 1.25 KB/s  ↓ 3.40 MB/s`。字体与 `Date size` 相同，`numberOfLines` 从 2 改成 3。第三行会增加高度；如果灵动岛或状态栏把第三行裁切，请改用 `Date line`。
 - `Date line`：把 `↑ 1.25 KB/s  ↓ 3.40 MB/s` 追加到日期行。如果 `Date format` 里有 `{netSpeed}`、`{netUp}` 或 `{netDown}`，则只使用这些标记的位置，不再自动追加。
 
 启用任意网速选项后：
@@ -151,6 +152,24 @@ VPN connected: 4G/5G and Wi-Fi icons green
 - 网速文字现在是状态栏标签的一部分，颜色和显隐由系统状态栏一起管理，因此不需要 NetHUD Adaptive 再取色。
 
 `Third line` 和 `Date line` 两种模式都可以在 `Date format` 中使用 `{netUp}`、`{netDown}`、`{netSpeed}`；如果已经用了网速行，通常不必再在日期格式里重复这些标记。
+
+`Third line speeds` 只在 `Network speed = Third line` 时生效，不会改变 `Date line` 模式：
+
+- `Both`（默认）：上行和下载都显示，例如 `↑ 1.2 KB/s  ↓ 3.4 MB/s`；
+- `Upload only`：只显示上行，例如 `↑ 1.2 KB/s`；
+- `Download only`：只显示下载，例如 `↓ 3.4 MB/s`；
+- `None`：第三行不显示网速。如果此时 `GlobalRefresh PiP` 的 `120Hz` 也没有显示，状态栏就会回到两行。
+
+`120Hz` 是否显示仍由 `GlobalRefresh PiP` 控制（`Off` / `Hidden only` / `Always`）。因此七种搭配都可以实现：
+
+- 只显示上传或只显示下载：把 `Third line speeds` 设为 `Upload only` / `Download only`，把 `GlobalRefresh PiP` 设为 `Off`；
+- 只显示 `120Hz`：把 `Third line speeds` 设为 `None`，保持 `Network speed = Third line`，并按需要设置 `GlobalRefresh PiP`；
+- 上传 + `120Hz`：`Third line speeds = Upload only`，`GlobalRefresh PiP` 非 `Off`；
+- 下载 + `120Hz`：`Third line speeds = Download only`，`GlobalRefresh PiP` 非 `Off`；
+- 上传 + 下载 + `120Hz`：`Third line speeds = Both`，`GlobalRefresh PiP` 非 `Off`；
+- 不上传也不下载、不显示 `120Hz`：`Third line speeds = None` 且 `GlobalRefresh PiP = Off`。
+
+只要 `Network speed` 不是 `Off`，即使 `Third line speeds = None`，内置 NetHUD 仍会继续测速，其顶部悬浮行也会继续被隐藏。这样第三行可以只保留 `120Hz`，不会突然恢复 NetHUD 的悬浮行。不使用网速时，可以把内置 NetHUD 关闭。
 
 ### GlobalRefresh-PiP 指示
 
@@ -169,8 +188,9 @@ VPN connected: 4G/5G and Wi-Fi icons green
 
 标记的显示位置：
 
-- 有网速行时附加在网速文字后面（第三行或日期行），例如 `↑ 1.2 KB/s  ↓ 3.4 MB/s  120Hz`；
-- 没有网速文字时附加在日期行末尾；
+- `Network speed = Third line` 时，`120Hz` 位于第三行末尾，并与所选的上传/下载网速搭配，例如 `↑ 1.2 KB/s  120Hz`、`↓ 3.4 MB/s  120Hz` 或 `↑ 1.2 KB/s  ↓ 3.4 MB/s  120Hz`；如果 `Third line speeds = None`，第三行只显示 `120Hz`；
+- `Network speed = Date line` 或 `Off` 时，`120Hz` 仍追加在日期行末尾；
+- 当所选网速暂时没有数据且 `120Hz` 未显示时，不会留下空的第三行；
 - 不新增第四行，不新建标签，不自定义颜色；它使用 2nd Plus 现有状态栏标签的字体和颜色。
 
 其他 App 的 PiP 不会触发这个标记。GlobalRefresh 的 PiP 关闭后，窗口消失，标记也会消失。支持状态变化的日志为 `2nd Plus: GlobalRefresh PiP hidden`、`visible` 或 `stopped`。
@@ -314,7 +334,7 @@ NetHUD Adaptive 针对 jinsb 内置 `NetHUD` 的颜色来源问题做了独立 J
 **English:** A jinsb JS tweak source with three feature plugins plus a temporary diagnostic probe:
 
 - **VPNIndicator** — turns the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected, leaving cellular signal bars untouched.
-- **2nd Plus** — a standalone script port of the built-in 2nd clock/date tweak with Chinese weekday and lunar-calendar tokens (`{weekday}`, `{lunar}`, `{lunarShort}`, …), plus the usual Unicode date patterns, an optional network-speed line (`{netUp}`, `{netDown}`, `{netSpeed}`) sourced from the built-in NetHUD, and an optional GlobalRefresh-PiP `120Hz` marker while that app's PiP is hidden. Keep the built-in NetHUD enabled in its one-line layout when Network speed is on; the 2nd Plus status-bar label is used and NetHUD's floating label is hidden. Disable the built-in 2nd and any other 2nd Clock Fix plugin before enabling it.
+- **2nd Plus** — a standalone script port of the built-in 2nd clock/date tweak with Chinese weekday and lunar-calendar tokens (`{weekday}`, `{lunar}`, `{lunarShort}`, …), plus the usual Unicode date patterns, an optional network-speed line (`{netUp}`, `{netDown}`, `{netSpeed}`) sourced from the built-in NetHUD, configurable third-line speeds (upload only, download only, both or none), and an optional GlobalRefresh-PiP `120Hz` marker while that app's PiP is hidden. Keep the built-in NetHUD enabled in its one-line layout when Network speed is on; the 2nd Plus status-bar label is used and NetHUD's floating label is hidden. Disable the built-in 2nd and any other 2nd Clock Fix plugin before enabling it.
 - **NetHUD Adaptive** — keeps the built-in NetHUD one-line readout legible by taking its colour from the status bar that is actually visible (light pages get dark text, dark pages get white text), with optional White/Black overrides. Keep the built-in NetHUD enabled in its one-line layout; this is a colour companion, not a speed replacement. Turn it off when using 2nd Plus's Network speed line.
 
 Add `https://charlesqin7.github.io/jinsb-vpnindicator` in jinsb's Sources tab. Pure JavaScript; no compiled binary.

@@ -549,6 +549,62 @@ function testNetworkSpeedUnavailable() {
   assert.ok(!rt.state.logs.some((line) => line.includes("using the built-in NetHUD as the speed source")));
 }
 
+function testThirdLineSpeedSelection() {
+  const clock = makeView("11:09", 1, 2);
+  const hud = makeHudLabel("↑ 1.25 KB/s  ↓ 3.40 MB/s");
+  const rt = createRuntime({
+    views: [hud, clock],
+    prefs: { thirdLineSpeeds: "Upload only", pipIndicator: "Off" },
+  });
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s");
+  assert.equal(clock.numberOfLinesValue, 3);
+  assert.equal(hud.hiddenValue, true);
+
+  rt.setPrefs({ thirdLineSpeeds: "Download only" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↓ 3.40 MB/s");
+
+  rt.setPrefs({ thirdLineSpeeds: "None" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二");
+  assert.equal(clock.numberOfLinesValue, 2);
+  assert.equal(hud.hiddenValue, true, "the built-in NetHUD stays hidden in third-line mode");
+
+  rt.setPrefs({ thirdLineSpeeds: "Both" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s");
+
+  rt.setPrefs({ netSpeedLayout: "Date line", thirdLineSpeeds: "None" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  ↑ 1.25 KB/s  ↓ 3.40 MB/s",
+    "Third line speeds does not change Date line mode");
+}
+
+function testThirdLinePipOnlyAndCombinations() {
+  const clock = makeView("11:09", 1, 2);
+  const hud = makeHudLabel("↑ 1.25 KB/s  ↓ 3.40 MB/s");
+  const pip = makePipWindow("com.yoroin.globalrefresh", 0);
+  const rt = createRuntime({ views: [hud, clock, pip], prefs: { thirdLineSpeeds: "None" } });
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n120Hz");
+  assert.equal(clock.numberOfLinesValue, 3);
+  assert.equal(hud.hiddenValue, true);
+
+  rt.setPrefs({ thirdLineSpeeds: "Upload only" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  120Hz");
+
+  rt.setPrefs({ thirdLineSpeeds: "Download only" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↓ 3.40 MB/s  120Hz");
+
+  rt.setPrefs({ thirdLineSpeeds: "Both" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s  120Hz");
+
+  pip.setHeight(55.6667);
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s");
+
+  rt.setPrefs({ thirdLineSpeeds: "None" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二");
+  assert.equal(clock.numberOfLinesValue, 2);
+}
+
 function testOwnStringReattach() {
   const text = "11:09\n12/31 星期四 冬月十二";
   const clock = makeView(text, 2, 2);
@@ -586,7 +642,7 @@ function testPipIndicatorThirdLine() {
 function testPipIndicatorDateLineFallback() {
   const clock = makeView("11:09", 1, 2);
   const pip = makePipWindow("com.yoroin.globalrefresh.store", 0);
-  const rt = createRuntime({ views: [clock, pip] });
+  const rt = createRuntime({ views: [clock, pip], prefs: { netSpeedLayout: "Date line" } });
   rt.advance(1.0);
   assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  120Hz");
   assert.equal(clock.numberOfLinesValue, 2);
@@ -602,12 +658,12 @@ function testPipIndicatorModesAndTargetFilter() {
 
   target.setHeight(0);
   rt.advance(1.0);
-  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  120Hz");
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n120Hz");
 
   rt.setPrefs({ pipIndicator: "Always" });
   target.setHeight(55.6667);
   rt.advance(1.0);
-  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  120Hz");
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n120Hz");
 
   rt.state.views = rt.state.views.filter((view) => view !== target);
   rt.advance(1.0);
@@ -623,6 +679,8 @@ for (const [name, fn] of Object.entries({
   testNetworkSpeedThirdLine,
   testNetworkSpeedDateLineAndTokens,
   testNetworkSpeedUnavailable,
+  testThirdLineSpeedSelection,
+  testThirdLinePipOnlyAndCombinations,
   testOwnStringReattach,
   testPipIndicatorThirdLine,
   testPipIndicatorDateLineFallback,
@@ -636,7 +694,7 @@ assert.ok(source.includes("{lunarShort}"));
 assert.ok(source.includes("NSCalendarIdentifierChinese") === false);
 assert.ok(source.includes('"chinese"'));
 assert.ok(source.includes("components:fromDate:"));
-assert.equal(pkg.version, "1.2.1");
+assert.equal(pkg.version, "1.3.0");
 const speedPref = pkg.prefs.find((row) => row.key === "netSpeedLayout");
 assert.equal(speedPref.default, "Third line");
 assert.deepEqual(speedPref.options, ["Off", "Third line", "Date line"]);
@@ -644,6 +702,10 @@ assert.ok(source.includes("{netSpeed}"));
 assert.ok(source.includes("netSpeedLayout"));
 assert.ok(source.includes("HUD_TEXT_RE"));
 assert.ok(source.includes("using the built-in NetHUD as the speed source"));
+const thirdLinePref = pkg.prefs.find((row) => row.key === "thirdLineSpeeds");
+assert.equal(thirdLinePref.default, "Both");
+assert.deepEqual(thirdLinePref.options, ["Both", "Upload only", "Download only", "None"]);
+assert.ok(source.includes("thirdLineSpeedText"));
 const pipPref = pkg.prefs.find((row) => row.key === "pipIndicator");
 assert.equal(pipPref.default, "Hidden only");
 assert.deepEqual(pipPref.options, ["Off", "Hidden only", "Always"]);

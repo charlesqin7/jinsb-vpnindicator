@@ -24,7 +24,8 @@
 //   While the "Network speed" option is not Off, this script hides the built-in
 //   NetHUD's floating label and writes its text into this same status bar clock
 //   label:
-//     - Third line: a third line under the date (default);
+//     - Third line: a third line under the date (default), with upload/download
+//       components selected by the "Third line speeds" preference;
 //     - Date line: appended to the date, or placed where the {net...} tokens are.
 //   The speed text therefore gets the status bar's own colour and visibility.
 
@@ -64,6 +65,7 @@ let timeSize = 15;
 let dateSize = 8;
 let timeWeight = 0.3;
 let netSpeedLayout = "Third line";
+let thirdLineSpeeds = "Both";
 let pipIndicator = "Hidden only";
 
 let timeFormatter = null;
@@ -109,6 +111,11 @@ function loadSettings() {
 
   const speed = String(pref("netSpeedLayout") || "Third line");
   netSpeedLayout = speed === "Off" || speed === "Date line" ? speed : "Third line";
+
+  const lineSpeed = String(pref("thirdLineSpeeds") || "Both");
+  thirdLineSpeeds = (lineSpeed === "Upload only" || lineSpeed === "Download only" || lineSpeed === "None")
+    ? lineSpeed
+    : "Both";
 
   const pip = String(pref("pipIndicator") || "Hidden only");
   pipIndicator = (pip === "Off" || pip === "Always") ? pip : "Hidden only";
@@ -251,6 +258,15 @@ function fillDatePattern(text, placeholders) {
   return out;
 }
 
+function thirdLineSpeedText() {
+  const wantUp = thirdLineSpeeds === "Both" || thirdLineSpeeds === "Upload only";
+  const wantDown = thirdLineSpeeds === "Both" || thirdLineSpeeds === "Download only";
+  const parts = [];
+  if (wantUp && netUpText) parts.push(netUpText);
+  if (wantDown && netDownText) parts.push(netDownText);
+  return parts.join("  ");
+}
+
 function formatNow() {
   if (!setupFormatters()) return null;
   const nsDate = cls("NSDate").call("date");
@@ -269,15 +285,14 @@ function formatNow() {
   if (netSpeedLayout === "Date line" && netSpeedText && !NET_TOKEN_PRESENT_RE.test(datePattern)) {
     dateText = dateText ? dateText + "  " + netSpeedText : netSpeedText;
   }
-  let speedLine = netSpeedLayout === "Third line" && netSpeedText ? netSpeedText : "";
   const showPip = pipIndicator !== "Off" && pipActive
     && (pipIndicator === "Always" || pipHidden);
-  if (showPip) {
-    if (speedLine) {
-      speedLine = speedLine + "  " + PIP_MARKER;
-    } else {
-      dateText = dateText ? dateText + "  " + PIP_MARKER : PIP_MARKER;
-    }
+  let speedLine = "";
+  if (netSpeedLayout === "Third line") {
+    speedLine = thirdLineSpeedText();
+    if (showPip) speedLine = speedLine ? speedLine + "  " + PIP_MARKER : PIP_MARKER;
+  } else if (showPip) {
+    dateText = dateText ? dateText + "  " + PIP_MARKER : PIP_MARKER;
   }
   return {
     time: timeText,

@@ -1,6 +1,6 @@
 {
  "name": "charlesqin7's jinsb Source",
- "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on), 2nd Plus (clock + date with Chinese weekday/lunar calendar, an optional network-speed line from the built-in NetHUD and a GlobalRefresh-PiP hidden indicator), and NetHUD Adaptive (built-in NetHUD text colour follows the visible status bar).",
+ "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on), 2nd Plus (clock + date with Chinese weekday/lunar calendar, configurable third-line upload/download speeds from the built-in NetHUD and a GlobalRefresh-PiP 120Hz hidden indicator), and NetHUD Adaptive (built-in NetHUD text colour follows the visible status bar).",
  "packages": [
   {
    "id": "com.charlesqin7.nethudadaptive",
@@ -17,12 +17,12 @@
   {
    "id": "com.charlesqin7.secondplus",
    "name": "2nd Plus",
-   "version": "1.2.1",
+   "version": "1.3.0",
    "author": "charlesqin7",
-   "description": "在状态栏时钟下方显示日期，支持中文星期和农历；可选把内置 NetHUD 的网速写进同一个状态栏标签，以及显示 GlobalRefresh-PiP 的隐藏状态小标记。内置 2nd 的独立脚本版，带农历格式标记。 / Date under the status bar clock with Chinese weekday and lunar calendar, an optional network-speed line from the built-in NetHUD, and an optional GlobalRefresh-PiP indicator.",
+   "description": "在状态栏时钟下方显示日期，支持中文星期和农历；可选把内置 NetHUD 的网速写进同一个状态栏标签，第三行可只显示上传、只显示下载、两者或都不显示，并可显示 GlobalRefresh-PiP 的 120Hz 隐藏状态标记。内置 2nd 的独立脚本版，带农历格式标记。 / Date under the status bar clock with Chinese weekday and lunar calendar, a configurable network-speed line from the built-in NetHUD (upload only, download only, both or none), and an optional GlobalRefresh-PiP 120Hz indicator.",
    "section": "Status Bar",
-   "file": "packages/com.charlesqin7.secondplus-1.2.1.json",
-   "sha256": "c75fd86080021b5a8c8956b72b3143a60f7a3ac54a36ecda66c0da75508a2d41",
+   "file": "packages/com.charlesqin7.secondplus-1.3.0.json",
+   "sha256": "4e37e8c2efb0135ed1c8ca6105a44a7a26c1d7d90893fcee74742b3b2c5537ec",
    "icon": "icons/com.charlesqin7.secondplus.png"
   },
   {
