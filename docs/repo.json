@@ -15,6 +15,17 @@
    "icon": "icons/com.charlesqin7.nethudadaptive.png"
   },
   {
+   "id": "com.charlesqin7.pipprobe",
+   "name": "PiP Probe",
+   "version": "1.0.0",
+   "author": "charlesqin7",
+   "description": "临时诊断插件：把 SpringBoard 的 PiP 窗口信息写入 jinsb 日志，用于确认 GlobalRefresh 悬浮窗状态的检测方式。它不显示任何界面，也不修改 PiP 窗口。/ Temporary diagnostic probe for SpringBoard PiP windows.",
+   "section": "Diagnostics",
+   "file": "packages/com.charlesqin7.pipprobe-1.0.0.json",
+   "sha256": "a9d254d4a069e0ec7ad7dd931e2e274365f7b9df9e50b15af5b8fc1fd6666fdc",
+   "icon": "icons/com.charlesqin7.pipprobe.png"
+  },
+  {
    "id": "com.charlesqin7.secondplus",
    "name": "2nd Plus",
    "version": "1.1.0",
