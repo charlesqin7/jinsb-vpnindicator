@@ -569,7 +569,7 @@ function testPipIndicatorThirdLine() {
 
   pip.setHeight(0);
   rt.advance(1.0);
-  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s  PiP");
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s  120Hz");
   assert.ok(rt.state.logs.some((line) => line.includes("GlobalRefresh PiP hidden")));
 
   pip.setHeight(55.6667);
@@ -578,7 +578,7 @@ function testPipIndicatorThirdLine() {
   assert.ok(rt.state.logs.some((line) => line.includes("GlobalRefresh PiP visible")));
 
   rt.setPrefs({ pipIndicator: "Always" });
-  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s  PiP");
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s  120Hz");
   rt.setPrefs({ pipIndicator: "Off" });
   assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s");
 }
@@ -588,7 +588,7 @@ function testPipIndicatorDateLineFallback() {
   const pip = makePipWindow("com.yoroin.globalrefresh.store", 0);
   const rt = createRuntime({ views: [clock, pip] });
   rt.advance(1.0);
-  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  PiP");
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  120Hz");
   assert.equal(clock.numberOfLinesValue, 2);
 }
 
@@ -602,12 +602,12 @@ function testPipIndicatorModesAndTargetFilter() {
 
   target.setHeight(0);
   rt.advance(1.0);
-  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  PiP");
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  120Hz");
 
   rt.setPrefs({ pipIndicator: "Always" });
   target.setHeight(55.6667);
   rt.advance(1.0);
-  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  PiP");
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  120Hz");
 
   rt.state.views = rt.state.views.filter((view) => view !== target);
   rt.advance(1.0);
@@ -636,7 +636,7 @@ assert.ok(source.includes("{lunarShort}"));
 assert.ok(source.includes("NSCalendarIdentifierChinese") === false);
 assert.ok(source.includes('"chinese"'));
 assert.ok(source.includes("components:fromDate:"));
-assert.equal(pkg.version, "1.2.0");
+assert.equal(pkg.version, "1.2.1");
 const speedPref = pkg.prefs.find((row) => row.key === "netSpeedLayout");
 assert.equal(speedPref.default, "Third line");
 assert.deepEqual(speedPref.options, ["Off", "Third line", "Date line"]);

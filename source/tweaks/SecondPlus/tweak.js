@@ -42,7 +42,7 @@ const PIP_TARGET_BUNDLES = [
   "com.yoroin.globalrefresh.store",
 ];
 const PIP_HIDDEN_MAX_HEIGHT = 0.2;
-const PIP_MARKER = "PiP";
+const PIP_MARKER = "120Hz";
 
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 const WEEKDAYS_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];

@@ -17,12 +17,12 @@
   {
    "id": "com.charlesqin7.secondplus",
    "name": "2nd Plus",
-   "version": "1.2.0",
+   "version": "1.2.1",
    "author": "charlesqin7",
    "description": "在状态栏时钟下方显示日期，支持中文星期和农历；可选把内置 NetHUD 的网速写进同一个状态栏标签，以及显示 GlobalRefresh-PiP 的隐藏状态小标记。内置 2nd 的独立脚本版，带农历格式标记。 / Date under the status bar clock with Chinese weekday and lunar calendar, an optional network-speed line from the built-in NetHUD, and an optional GlobalRefresh-PiP indicator.",
    "section": "Status Bar",
-   "file": "packages/com.charlesqin7.secondplus-1.2.0.json",
-   "sha256": "25233073f946f6eeb0234aa90374588d387927ec8ad4d3746be08246ac7acba0",
+   "file": "packages/com.charlesqin7.secondplus-1.2.1.json",
+   "sha256": "c75fd86080021b5a8c8956b72b3143a60f7a3ac54a36ecda66c0da75508a2d41",
    "icon": "icons/com.charlesqin7.secondplus.png"
   },
   {
