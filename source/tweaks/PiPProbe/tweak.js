@@ -21,18 +21,27 @@ let lastSignature = null;
 let lastLoggedAt = 0;
 let sampleCount = 0;
 
-function tryCall(obj, sel) {
-  if (!obj) return null;
+// Only ever send messages a remote object says it implements. A remote
+// NSUnknownKeyException (valueForKey: with a missing key) is not catchable from
+// JavaScript: it escapes on SpringBoard's main thread and aborts SpringBoard.
+// PiP Probe 1.0.0 did use valueForKey:; 1.0.1 removes all KVC.
+function responds(obj, sel) {
+  if (!obj) return false;
+  try {
+    return !!obj.call("respondsToSelector:", sel);
+  } catch (e) {
+    return false;
+  }
+}
+
+function callIf(obj, sel) {
+  if (!responds(obj, sel)) return null;
   try {
     const args = Array.prototype.slice.call(arguments, 2);
     return obj.call.apply(obj, [sel].concat(args));
   } catch (e) {
     return null;
   }
-}
-
-function kvc(obj, key) {
-  return tryCall(obj, "valueForKey:", key);
 }
 
 function asNumber(value) {
@@ -58,31 +67,6 @@ function asRect(value) {
   return numbers;
 }
 
-function legacyBundle(vc) {
-  const pip = kvc(vc, "_pipController");
-  if (!pip) return null;
-
-  const keys = ["_bundleIDForAppAnimatingPIPStartInBackground", "_bundleIDForAppRecentlyStoppingPIP"];
-  for (let i = 0; i < keys.length; i++) {
-    const value = kvc(pip, keys[i]);
-    if (typeof value === "string" && value.length) return value;
-  }
-
-  const process = kvc(pip, "_pipProcess") || kvc(pip, "_applicationProcess");
-  if (process) {
-    let value = tryCall(process, "bundleIdentifier");
-    if (typeof value !== "string" || !value.length) value = tryCall(process, "bundleID");
-    if (typeof value !== "string" || !value.length) value = kvc(process, "bundleIdentifier") || kvc(process, "bundleID");
-    if (typeof value === "string" && value.length) return value;
-  }
-
-  const adapter = kvc(pip, "_adapter");
-  const pegasus = kvc(adapter, "_pegasusController");
-  const activeApp = kvc(pegasus, "_activePictureInPictureApplication");
-  const bundle = kvc(activeApp, "_bundleIdentifier");
-  return typeof bundle === "string" && bundle.length ? bundle : null;
-}
-
 function compact(info) {
   const out = {};
   for (const key in info) {
@@ -92,40 +76,36 @@ function compact(info) {
 }
 
 function inspectWindow(window) {
-  const vc = tryCall(window, "rootViewController");
-  let containerView = tryCall(vc, "viewIfLoaded");
-  if (!containerView) containerView = tryCall(vc, "view");
-  const content = tryCall(vc, "contentViewController");
-  let contentView = tryCall(content, "viewIfLoaded");
-  if (!contentView) contentView = tryCall(content, "view");
+  const vc = callIf(window, "rootViewController");
+  // Do not force-load a view during PiP startup/teardown; inspect it only if
+  // the view is already loaded.
+  const containerView = callIf(vc, "viewIfLoaded");
+  const content = callIf(vc, "contentViewController");
+  const contentView = callIf(content, "viewIfLoaded");
 
-  let bundle = tryCall(vc, "bundleIdentifier");
-  if (typeof bundle !== "string" || !bundle.length) bundle = kvc(vc, "bundleIdentifier");
-  const legacy = legacyBundle(vc);
-  const effective = (typeof bundle === "string" && bundle.length) ? bundle : legacy;
-  let stashed = asBool(tryCall(vc, "isStashed"));
-  if (stashed === null) stashed = asBool(tryCall(vc, "stashed"));
+  const bundle = callIf(vc, "bundleIdentifier");
+  let stashed = asBool(callIf(vc, "isStashed"));
+  if (stashed === null) stashed = asBool(callIf(vc, "stashed"));
 
   return compact({
     bundle: typeof bundle === "string" && bundle.length ? bundle : null,
-    legacyBundle: legacy,
-    target: TARGET_BUNDLES.indexOf(effective) >= 0,
-    pid: asNumber(tryCall(vc, "processIdentifier")),
-    hidden: asBool(tryCall(window, "isHidden")),
-    alpha: asNumber(tryCall(window, "alpha")),
-    level: asNumber(tryCall(window, "windowLevel")),
-    winFrame: asRect(tryCall(window, "frame")),
-    winBounds: asRect(tryCall(window, "bounds")),
-    vcFrame: asRect(tryCall(containerView, "frame")),
-    vcBounds: asRect(tryCall(containerView, "bounds")),
-    contentFrame: asRect(tryCall(contentView, "frame")),
-    contentBounds: asRect(tryCall(contentView, "bounds")),
-    contentHidden: asBool(tryCall(contentView, "isHidden")),
-    contentAlpha: asNumber(tryCall(contentView, "alpha")),
+    target: typeof bundle === "string" && TARGET_BUNDLES.indexOf(bundle) >= 0,
+    pid: asNumber(callIf(vc, "processIdentifier")),
+    hidden: asBool(callIf(window, "isHidden")),
+    alpha: asNumber(callIf(window, "alpha")),
+    level: asNumber(callIf(window, "windowLevel")),
+    winFrame: asRect(callIf(window, "frame")),
+    winBounds: asRect(callIf(window, "bounds")),
+    vcFrame: asRect(callIf(containerView, "frame")),
+    vcBounds: asRect(callIf(containerView, "bounds")),
+    contentFrame: asRect(callIf(contentView, "frame")),
+    contentBounds: asRect(callIf(contentView, "bounds")),
+    contentHidden: asBool(callIf(contentView, "isHidden")),
+    contentAlpha: asNumber(callIf(contentView, "alpha")),
     stashed: stashed,
-    winDesc: asText(tryCall(window, "description"), 160),
-    vcDesc: asText(tryCall(vc, "description"), 160),
-    contentDesc: asText(tryCall(content, "description"), 120),
+    winDesc: asText(callIf(window, "description"), 160),
+    vcDesc: asText(callIf(vc, "description"), 160),
+    contentDesc: asText(callIf(content, "description"), 120),
   });
 }
 

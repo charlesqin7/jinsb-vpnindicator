@@ -12,7 +12,8 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, "source/tweaks/PiPProbe/p
 
 function viewBox(size) {
   return {
-    call(sel) {
+    call(sel, ...args) {
+      if (sel === "respondsToSelector:") return ["bounds", "frame", "isHidden", "alpha", "description"].includes(args[0]);
       if (sel === "bounds") return [0, 0, size.width, size.height];
       if (sel === "frame") return [12, 34, size.width, size.height];
       if (sel === "isHidden") return false;
@@ -25,7 +26,8 @@ function viewBox(size) {
 
 function contentController(view) {
   return {
-    call(sel) {
+    call(sel, ...args) {
+      if (sel === "respondsToSelector:") return ["viewIfLoaded", "view", "description"].includes(args[0]);
       if (sel === "viewIfLoaded" || sel === "view") return view;
       if (sel === "description") return "<AVPictureInPictureVideoCallViewController>";
       throw new Error("content call " + sel);
@@ -33,11 +35,20 @@ function contentController(view) {
   };
 }
 
-function containerController({ bundle, content, view, stashed = false, legacyPip = null }) {
+function containerController({ bundle, content, view, stashed = false }) {
+  const available = {
+    viewIfLoaded: true,
+    view: true,
+    contentViewController: true,
+    isStashed: true,
+    description: true,
+    processIdentifier: true,
+    bundleIdentifier: typeof bundle === "string",
+  };
   return {
     call(sel, ...args) {
+      if (sel === "respondsToSelector:") return !!available[args[0]];
       if (sel === "bundleIdentifier") {
-        if (legacyPip) throw new Error("bundleIdentifier not available");
         return bundle;
       }
       if (sel === "processIdentifier") return 4321;
@@ -45,41 +56,24 @@ function containerController({ bundle, content, view, stashed = false, legacyPip
       if (sel === "contentViewController") return content;
       if (sel === "isStashed") return stashed;
       if (sel === "description") return "<SBPIPContainerViewController>";
-      if (sel === "valueForKey:") {
-        if (args[0] === "_pipController") return legacyPip;
-        return null;
-      }
       throw new Error("container call " + sel);
     },
   };
 }
 
-function legacyPipController(bundle) {
-  return {
-    call(sel, ...args) {
-      if (sel === "valueForKey:" && args[0] === "_bundleIDForAppAnimatingPIPStartInBackground") return bundle;
-      if (sel === "valueForKey:") return null;
-      throw new Error("pip call " + sel);
-    },
-  };
-}
-
-function pipWindow(bundle, { legacy = false } = {}) {
+function pipWindow(bundle) {
   const size = { width: 300, height: 0.1 };
   const windowSize = { width: 300, height: 0.1 };
   const view = viewBox(size);
   const content = contentController(viewBox(windowSize));
-  const pip = legacy ? legacyPipController(bundle) : null;
-  const vc = containerController({
-    bundle: legacy ? null : bundle,
-    content,
-    view,
-    legacyPip: pip,
-  });
+  const vc = containerController({ bundle, content, view });
   const window = {
     hidden: false,
     alpha: 1,
-    call(sel) {
+    call(sel, ...args) {
+      if (sel === "respondsToSelector:") {
+        return ["rootViewController", "isHidden", "alpha", "windowLevel", "frame", "bounds", "description"].includes(args[0]);
+      }
       if (sel === "rootViewController") return vc;
       if (sel === "isHidden") return this.hidden;
       if (sel === "alpha") return this.alpha;
@@ -189,12 +183,13 @@ function testBothBundleIDsAndOtherApps() {
   assert.ok(rt.state.logs.some((line) => line.includes("windows=2") && line.includes("target=1")));
 }
 
-function testLegacyBundleFallback() {
-  const rt = createRuntime({ windows: [pipWindow("com.yoroin.globalrefresh", { legacy: true })] });
+function testMissingBundleIdentifierIsSafe() {
+  const rt = createRuntime({ windows: [pipWindow(null)] });
   rt.advance(0.6);
   const entry = infos(rt)[0];
-  assert.equal(entry.legacyBundle, "com.yoroin.globalrefresh");
-  assert.equal(entry.target, true, "legacy KVC path also recognises the app");
+  assert.equal(entry.bundle, undefined);
+  assert.equal(entry.target, false);
+  assert.equal(entry.level, 2000, "other safe window fields are still logged");
 }
 
 function testMissingFieldsDoNotThrow() {
@@ -207,7 +202,7 @@ function testMissingFieldsDoNotThrow() {
 for (const [name, fn] of Object.entries({
   testLogsTargetAndChanges,
   testBothBundleIDsAndOtherApps,
-  testLegacyBundleFallback,
+  testMissingBundleIdentifierIsSafe,
   testMissingFieldsDoNotThrow,
 })) {
   fn();
@@ -215,11 +210,13 @@ for (const [name, fn] of Object.entries({
 }
 
 assert.equal(pkg.id, "com.charlesqin7.pipprobe");
-assert.equal(pkg.version, "1.0.0");
+assert.equal(pkg.version, "1.0.1");
 assert.equal(pkg.section, "Diagnostics");
 assert.ok(pkg.prefs.some((row) => row.kind === "note" && row.title.includes("运行中-已隐藏")));
 assert.ok(source.includes("SBPictureInPictureWindow"));
 assert.ok(source.includes("com.yoroin.globalrefresh.store"));
 assert.ok(source.includes("contentBounds"));
 assert.ok(source.includes("bundleIdentifier"));
+assert.ok(source.includes("respondsToSelector:"));
+assert.ok(!source.includes('"valueForKey:"'), "no remote KVC calls");
 console.log("all PiP Probe mock checks passed");

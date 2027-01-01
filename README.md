@@ -7,7 +7,7 @@
 | **VPNIndicator** | 1.1.1 | VPN 开启时，把 4G/5G 网络类型标识和 Wi-Fi 图标变成绿色；断开后恢复原色 |
 | **2nd Plus** | 1.1.0 | 内置 2nd 的独立脚本版：状态栏时钟下方显示时间 + 日期，支持中文星期、农历，并可显示网速第三行 |
 | **NetHUD Adaptive** | 1.0.3 | 让内置 NetHUD 顶部一行的文字颜色跟随当前可见状态栏，修复浅色页面上的白字；内置标签被 2nd Plus 隐藏时停止扫描 |
-| **PiP Probe** | 1.0.0 | 临时诊断：只把 SpringBoard 的 PiP 窗口信息写入日志，不显示任何状态栏内容 |
+| **PiP Probe** | 1.0.1 | 临时诊断：只把 SpringBoard 的 PiP 窗口信息写入日志，不显示任何状态栏内容 |
 
 <img src="source/tweaks/VPNIndicator/icon.png" width="96" alt="VPNIndicator"> <img src="source/tweaks/SecondPlus/icon.png" width="96" alt="2nd Plus"> <img src="source/tweaks/NetHUDAdaptive/icon.png" width="96" alt="NetHUD Adaptive"> <img src="source/tweaks/PiPProbe/icon.png" width="96" alt="PiP Probe">
 
@@ -221,6 +221,8 @@ NetHUD Adaptive: following the visible status bar
 
 这是为 **GlobalRefresh-PiP** 的悬浮窗状态指示做的临时诊断插件，不属于最终功能，也不会在状态栏显示内容。
 
+> **重要：请使用 PiP Probe 1.0.1。** 1.0.0 在 PiP 窗口出现时会用 `valueForKey:` 探测私有字段；iOS 27 上不存在的 key 会抛出 `NSUnknownKeyException`，而该异常在 SpringBoard 侧没有被捕获，导致 SpringBoard 崩溃注销（之后 jinsb 也会因 remote 调用卡住被 watchdog 结束）。1.0.1 已移除所有 KVC，只读取 `respondsToSelector:` 确认存在的方法。升级前请先在 jinsb 里关闭/停用旧版 PiP Probe，避免测试时再次触发。
+
 GlobalRefresh 的“运行中-已隐藏”是它自己的 PiP 控制器状态 + 悬浮窗高度（约 0.1pt）得出的；它的组件版状态存在共享钥匙串里，jinsb 插件没有相应权限。最合理的数据源是 SpringBoard 自己的 PiP 窗口。这个探测插件只记录这些窗口实际暴露的字段，用来确认正式实现该怎么判断：
 
 - `SBPictureInPictureWindow` / `SBPIPContainerViewController` 是否存在；
@@ -230,7 +232,7 @@ GlobalRefresh 的“运行中-已隐藏”是它自己的 PiP 控制器状态 + 
 
 ### 使用步骤
 
-1. 在 jinsb → **Sources** 刷新并安装 **PiP Probe**，在 **Tweaks** 里打开它。
+1. 在 jinsb → **Sources** 刷新并更新到 **PiP Probe 1.0.1**（不要继续使用 1.0.0），在 **Tweaks** 里打开它。
 2. 完全关闭 jinsb，重新打开并 Inject。
 3. 打开 GlobalRefresh：
    - 先让悬浮窗正常可见（“运行中”），保持 4–5 秒；
