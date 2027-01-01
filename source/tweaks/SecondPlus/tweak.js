@@ -36,6 +36,13 @@ const HUD_TEXT_RE = /^↑ .+B\/s\s+↓ .+B\/s$/;
 const NET_SPEED_RE = /^↑\s*(.+?)\s+↓\s*(.+?)\s*$/;
 const NET_TOKEN_PRESENT_RE = /\{(?:netSpeed|netUp|netDown)\}/;
 const TOKEN_RE = /\{(weekdayShort|weekday|lunarShort|lunarYear|lunarMonth|lunarDay|lunar|netSpeed|netUp|netDown)\}/g;
+const PIP_WINDOW_CLASS = "SBPictureInPictureWindow";
+const PIP_TARGET_BUNDLES = [
+  "com.yoroin.globalrefresh",
+  "com.yoroin.globalrefresh.store",
+];
+const PIP_HIDDEN_MAX_HEIGHT = 0.2;
+const PIP_MARKER = "PiP";
 
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 const WEEKDAYS_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -57,6 +64,7 @@ let timeSize = 15;
 let dateSize = 8;
 let timeWeight = 0.3;
 let netSpeedLayout = "Third line";
+let pipIndicator = "Hidden only";
 
 let timeFormatter = null;
 let dateFormatter = null;
@@ -76,6 +84,9 @@ let netHudSearchStopped = false;
 let netUpText = "";
 let netDownText = "";
 let netSpeedText = "";
+let pipActive = false;
+let pipHidden = false;
+let pipLastState = "unknown";
 
 function warnOnce(key, message) {
   if (warned[key]) return;
@@ -98,6 +109,9 @@ function loadSettings() {
 
   const speed = String(pref("netSpeedLayout") || "Third line");
   netSpeedLayout = speed === "Off" || speed === "Date line" ? speed : "Third line";
+
+  const pip = String(pref("pipIndicator") || "Hidden only");
+  pipIndicator = (pip === "Off" || pip === "Always") ? pip : "Hidden only";
 
   switch (String(pref("timeWeight") || "Semibold")) {
     case "Regular": timeWeight = 0; break;
@@ -255,7 +269,16 @@ function formatNow() {
   if (netSpeedLayout === "Date line" && netSpeedText && !NET_TOKEN_PRESENT_RE.test(datePattern)) {
     dateText = dateText ? dateText + "  " + netSpeedText : netSpeedText;
   }
-  const speedLine = netSpeedLayout === "Third line" && netSpeedText ? netSpeedText : "";
+  let speedLine = netSpeedLayout === "Third line" && netSpeedText ? netSpeedText : "";
+  const showPip = pipIndicator !== "Off" && pipActive
+    && (pipIndicator === "Always" || pipHidden);
+  if (showPip) {
+    if (speedLine) {
+      speedLine = speedLine + "  " + PIP_MARKER;
+    } else {
+      dateText = dateText ? dateText + "  " + PIP_MARKER : PIP_MARKER;
+    }
+  }
   return {
     time: timeText,
     date: dateText,
@@ -509,6 +532,90 @@ function refreshNetSpeed() {
   setNetHudHidden(true);
 }
 
+// ---------- GlobalRefresh-PiP indicator ----------
+//
+// GlobalRefresh-PiP reports "running-hidden" by shrinking its PiP content to
+// 0.1 pt. SpringBoard still lists its SBPictureInPictureWindow; the container's
+// bundleIdentifier identifies the app, and the PGPictureInPictureViewController
+// view's height is ~55.7 pt when visible and 0 when hidden (verified on iOS
+// 27.0.1). No KVC here: every remote optional message is checked first, since
+// a remote NSUnknownKeyException would abort SpringBoard.
+
+function pipResponds(obj, sel) {
+  if (!obj) return false;
+  try {
+    return !!obj.call("respondsToSelector:", sel);
+  } catch (e) {
+    return false;
+  }
+}
+
+function pipCallIf(obj, sel) {
+  if (!pipResponds(obj, sel)) return null;
+  try {
+    const args = Array.prototype.slice.call(arguments, 2);
+    return obj.call.apply(obj, [sel].concat(args));
+  } catch (e) {
+    return null;
+  }
+}
+
+function refreshPiP() {
+  if (pipIndicator === "Off") {
+    pipActive = false;
+    pipHidden = false;
+    pipLastState = "stopped";
+    return;
+  }
+
+  let windows = [];
+  try {
+    windows = views(PIP_WINDOW_CLASS) || [];
+  } catch (e) {
+    windows = [];
+  }
+
+  let active = false;
+  let visible = false;
+  for (let i = 0; i < windows.length; i++) {
+    const window = windows[i];
+    const vc = pipCallIf(window, "rootViewController");
+    const bundle = pipCallIf(vc, "bundleIdentifier");
+    if (typeof bundle !== "string" || PIP_TARGET_BUNDLES.indexOf(bundle) < 0) continue;
+
+    active = true;
+    const content = pipCallIf(vc, "contentViewController");
+    const contentView = pipCallIf(content, "viewIfLoaded");
+    let height = null;
+    if (contentView) {
+      const bounds = pipCallIf(contentView, "bounds");
+      if (bounds && bounds.length >= 4) {
+        const value = Number(bounds[3]);
+        if (isFinite(value)) height = value;
+      }
+    }
+
+    let hidden = false;
+    if (height !== null) {
+      hidden = height <= PIP_HIDDEN_MAX_HEIGHT;
+    } else {
+      hidden = pipCallIf(window, "isHidden") === true;
+    }
+    if (!hidden) visible = true;
+  }
+
+  pipActive = active;
+  pipHidden = active && !visible;
+
+  const state = !active ? "stopped" : pipHidden ? "hidden" : "visible";
+  if (state !== pipLastState) {
+    if (state !== "stopped" || (pipLastState !== "unknown" && pipLastState !== "stopped")) {
+      log("2nd Plus: GlobalRefresh PiP " + state);
+    }
+    pipLastState = state;
+  }
+}
+
 // ---------- clock views ----------
 
 function textOf(view) {
@@ -604,6 +711,7 @@ function tickRefresh() {
   if (!enabled) return;
   if (!hooksReady) installHooks();
   refreshNetSpeed();
+  refreshPiP();
   const parts = formatNow();
   if (!parts) return;
   if (lastPlain === parts.plain) return;
@@ -719,6 +827,7 @@ function boot() {
   after(0.5, function () {
     if (!enabled) return;
     refreshNetSpeed();
+    refreshPiP();
     scanForClocks();
     tickRefresh();
   });
@@ -732,6 +841,7 @@ onPrefs(function () {
   resetNetHudSearch();
   if (enabled) {
     refreshNetSpeed();
+    refreshPiP();
     scanForClocks();
     tickRefresh();
   }
@@ -750,6 +860,7 @@ onSwitch(function (on) {
   resetNetHudSearch();
   installHooks();
   refreshNetSpeed();
+  refreshPiP();
   scanForClocks();
   tickRefresh();
 });

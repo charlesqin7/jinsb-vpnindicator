@@ -70,6 +70,43 @@ function makeHudLabel(text, hidden = false) {
   };
 }
 
+function makePipWindow(bundle, height = 55.6667) {
+  const size = { height };
+  const contentView = {
+    call(sel, ...args) {
+      if (sel === "respondsToSelector:") return args[0] === "bounds";
+      if (sel === "bounds") return [0, 0, 380, size.height];
+      throw new Error("pip content view call " + sel);
+    },
+  };
+  const contentVC = {
+    call(sel, ...args) {
+      if (sel === "respondsToSelector:") return args[0] === "viewIfLoaded";
+      if (sel === "viewIfLoaded") return contentView;
+      throw new Error("pip content vc call " + sel);
+    },
+  };
+  const vc = {
+    call(sel, ...args) {
+      if (sel === "respondsToSelector:") return ["bundleIdentifier", "contentViewController"].includes(args[0]);
+      if (sel === "bundleIdentifier") return bundle;
+      if (sel === "contentViewController") return contentVC;
+      throw new Error("pip container call " + sel);
+    },
+  };
+  const window = {
+    kind: "SBPictureInPictureWindow",
+    call(sel, ...args) {
+      if (sel === "respondsToSelector:") return ["rootViewController", "isHidden"].includes(args[0]);
+      if (sel === "rootViewController") return vc;
+      if (sel === "isHidden") return size.height <= 0.2;
+      throw new Error("pip window call " + sel);
+    },
+    setHeight(value) { size.height = value; },
+  };
+  return window;
+}
+
 function makeAttributed(text) {
   return {
     attributes: [],
@@ -522,6 +559,61 @@ function testOwnStringReattach() {
   assert.equal(clock.textColorValue, "red");
 }
 
+function testPipIndicatorThirdLine() {
+  const clock = makeView("11:09", 1, 2);
+  const hud = makeHudLabel("↑ 1.25 KB/s  ↓ 3.40 MB/s");
+  const pip = makePipWindow("com.yoroin.globalrefresh", 55.6667);
+  const rt = createRuntime({ views: [hud, clock, pip] });
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s");
+
+  pip.setHeight(0);
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s  PiP");
+  assert.ok(rt.state.logs.some((line) => line.includes("GlobalRefresh PiP hidden")));
+
+  pip.setHeight(55.6667);
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s");
+  assert.ok(rt.state.logs.some((line) => line.includes("GlobalRefresh PiP visible")));
+
+  rt.setPrefs({ pipIndicator: "Always" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s  PiP");
+  rt.setPrefs({ pipIndicator: "Off" });
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二\n↑ 1.25 KB/s  ↓ 3.40 MB/s");
+}
+
+function testPipIndicatorDateLineFallback() {
+  const clock = makeView("11:09", 1, 2);
+  const pip = makePipWindow("com.yoroin.globalrefresh.store", 0);
+  const rt = createRuntime({ views: [clock, pip] });
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  PiP");
+  assert.equal(clock.numberOfLinesValue, 2);
+}
+
+function testPipIndicatorModesAndTargetFilter() {
+  const clock = makeView("11:09", 1, 2);
+  const target = makePipWindow("com.yoroin.globalrefresh", 55.6667);
+  const other = makePipWindow("com.example.other", 0);
+  const rt = createRuntime({ views: [clock, target, other] });
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二", "a visible GlobalRefresh PiP shows no marker by default");
+
+  target.setHeight(0);
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  PiP");
+
+  rt.setPrefs({ pipIndicator: "Always" });
+  target.setHeight(55.6667);
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二  PiP");
+
+  rt.state.views = rt.state.views.filter((view) => view !== target);
+  rt.advance(1.0);
+  assert.equal(textOf(rt, clock), "11:09\n12/31 星期四 冬月十二", "the marker goes away when the PiP window closes");
+}
+
 for (const [name, fn] of Object.entries({
   testInitialScanAndFormatting,
   testSystemSettersAndStyleGate,
@@ -532,6 +624,9 @@ for (const [name, fn] of Object.entries({
   testNetworkSpeedDateLineAndTokens,
   testNetworkSpeedUnavailable,
   testOwnStringReattach,
+  testPipIndicatorThirdLine,
+  testPipIndicatorDateLineFallback,
+  testPipIndicatorModesAndTargetFilter,
 })) {
   fn();
   console.log("ok -", name);
@@ -541,7 +636,7 @@ assert.ok(source.includes("{lunarShort}"));
 assert.ok(source.includes("NSCalendarIdentifierChinese") === false);
 assert.ok(source.includes('"chinese"'));
 assert.ok(source.includes("components:fromDate:"));
-assert.equal(pkg.version, "1.1.0");
+assert.equal(pkg.version, "1.2.0");
 const speedPref = pkg.prefs.find((row) => row.key === "netSpeedLayout");
 assert.equal(speedPref.default, "Third line");
 assert.deepEqual(speedPref.options, ["Off", "Third line", "Date line"]);
@@ -549,4 +644,11 @@ assert.ok(source.includes("{netSpeed}"));
 assert.ok(source.includes("netSpeedLayout"));
 assert.ok(source.includes("HUD_TEXT_RE"));
 assert.ok(source.includes("using the built-in NetHUD as the speed source"));
+const pipPref = pkg.prefs.find((row) => row.key === "pipIndicator");
+assert.equal(pipPref.default, "Hidden only");
+assert.deepEqual(pipPref.options, ["Off", "Hidden only", "Always"]);
+assert.ok(source.includes("SBPictureInPictureWindow"));
+assert.ok(source.includes("com.yoroin.globalrefresh.store"));
+assert.ok(source.includes("respondsToSelector:"));
+assert.ok(!source.includes("_pipController"));
 console.log("all 2nd Plus mock checks passed");

@@ -1,6 +1,6 @@
 {
  "name": "charlesqin7's jinsb Source",
- "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on), 2nd Plus (clock + date with Chinese weekday/lunar calendar and an optional network-speed line from the built-in NetHUD), and NetHUD Adaptive (built-in NetHUD text colour follows the visible status bar).",
+ "description": "jinsb tweaks by charlesqin7 — VPNIndicator (green 4G/5G + Wi-Fi icon while a VPN is on), 2nd Plus (clock + date with Chinese weekday/lunar calendar, an optional network-speed line from the built-in NetHUD and a GlobalRefresh-PiP hidden indicator), and NetHUD Adaptive (built-in NetHUD text colour follows the visible status bar).",
  "packages": [
   {
    "id": "com.charlesqin7.nethudadaptive",
@@ -15,25 +15,14 @@
    "icon": "icons/com.charlesqin7.nethudadaptive.png"
   },
   {
-   "id": "com.charlesqin7.pipprobe",
-   "name": "PiP Probe",
-   "version": "1.0.1",
-   "author": "charlesqin7",
-   "description": "临时诊断插件：把 SpringBoard 的 PiP 窗口信息写入 jinsb 日志，用于确认 GlobalRefresh 悬浮窗状态的检测方式。它不显示任何界面，也不修改 PiP 窗口。1.0.1 移除了会触发 SpringBoard 崩溃的 valueForKey 探测。/ Temporary diagnostic probe for SpringBoard PiP windows.",
-   "section": "Diagnostics",
-   "file": "packages/com.charlesqin7.pipprobe-1.0.1.json",
-   "sha256": "0427cb2eafa9f7e66f265bdbe8dbc5ef0ca27918931b109532e62210c14d6dae",
-   "icon": "icons/com.charlesqin7.pipprobe.png"
-  },
-  {
    "id": "com.charlesqin7.secondplus",
    "name": "2nd Plus",
-   "version": "1.1.0",
+   "version": "1.2.0",
    "author": "charlesqin7",
-   "description": "在状态栏时钟下方显示日期，支持中文星期和农历；可选把内置 NetHUD 的网速写进同一个状态栏标签。内置 2nd 的独立脚本版，带农历格式标记。 / Date under the status bar clock with Chinese weekday and lunar calendar, plus an optional network-speed line from the built-in NetHUD.",
+   "description": "在状态栏时钟下方显示日期，支持中文星期和农历；可选把内置 NetHUD 的网速写进同一个状态栏标签，以及显示 GlobalRefresh-PiP 的隐藏状态小标记。内置 2nd 的独立脚本版，带农历格式标记。 / Date under the status bar clock with Chinese weekday and lunar calendar, an optional network-speed line from the built-in NetHUD, and an optional GlobalRefresh-PiP indicator.",
    "section": "Status Bar",
-   "file": "packages/com.charlesqin7.secondplus-1.1.0.json",
-   "sha256": "9a9d53e1711bbe28afbecb8ad83fee2e90e7d76230f6124a6684ed34f0fb3a84",
+   "file": "packages/com.charlesqin7.secondplus-1.2.0.json",
+   "sha256": "25233073f946f6eeb0234aa90374588d387927ec8ad4d3746be08246ac7acba0",
    "icon": "icons/com.charlesqin7.secondplus.png"
   },
   {

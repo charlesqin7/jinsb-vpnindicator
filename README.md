@@ -1,15 +1,14 @@
 # charlesqin7's jinsb Source
 
-一个 [jinsb](https://github.com/34306/jinsb) 的 JS 插件源，包含三个功能插件，以及一个临时诊断插件 PiP Probe：
+一个 [jinsb](https://github.com/34306/jinsb) 的 JS 插件源，包含三个独立插件：
 
 | 插件 | 版本 | 功能 |
 |---|---|---|
 | **VPNIndicator** | 1.1.1 | VPN 开启时，把 4G/5G 网络类型标识和 Wi-Fi 图标变成绿色；断开后恢复原色 |
-| **2nd Plus** | 1.1.0 | 内置 2nd 的独立脚本版：状态栏时钟下方显示时间 + 日期，支持中文星期、农历，并可显示网速第三行 |
+| **2nd Plus** | 1.2.0 | 内置 2nd 的独立脚本版：状态栏时钟下方显示时间 + 日期，支持中文星期、农历、网速第三行，以及 GlobalRefresh-PiP 隐藏状态标记 |
 | **NetHUD Adaptive** | 1.0.3 | 让内置 NetHUD 顶部一行的文字颜色跟随当前可见状态栏，修复浅色页面上的白字；内置标签被 2nd Plus 隐藏时停止扫描 |
-| **PiP Probe** | 1.0.1 | 临时诊断：只把 SpringBoard 的 PiP 窗口信息写入日志，不显示任何状态栏内容 |
 
-<img src="source/tweaks/VPNIndicator/icon.png" width="96" alt="VPNIndicator"> <img src="source/tweaks/SecondPlus/icon.png" width="96" alt="2nd Plus"> <img src="source/tweaks/NetHUDAdaptive/icon.png" width="96" alt="NetHUD Adaptive"> <img src="source/tweaks/PiPProbe/icon.png" width="96" alt="PiP Probe">
+<img src="source/tweaks/VPNIndicator/icon.png" width="96" alt="VPNIndicator"> <img src="source/tweaks/SecondPlus/icon.png" width="96" alt="2nd Plus"> <img src="source/tweaks/NetHUDAdaptive/icon.png" width="96" alt="NetHUD Adaptive">
 
 ## 源地址
 
@@ -19,7 +18,7 @@
 https://charlesqin7.github.io/jinsb-vpnindicator
 ```
 
-刷新源后会看到这几个插件。三个功能插件互相独立；**PiP Probe 只用于下面的一次性真机诊断，确认后会被移除或替代**。
+刷新源后会同时看到这三个插件。它们互相独立，可以只装需要的。
 
 ---
 
@@ -63,13 +62,14 @@ VPN connected: 4G/5G and Wi-Fi icons green
 - 日期格式支持 `EEEE` 等 Unicode 模式（日期区域为 `zh_CN`，`EEEE` 即“星期四”）；
 - 额外支持中文星期和农历格式标记：`{weekday}`、`{lunar}`、`{lunarShort}` 等；
 - 可选网络速度行：读取内置 NetHUD 已算好的速度，并入同一个状态栏标签，默认放在第三行；
+- 可选 **GlobalRefresh-PiP** 状态标记：默认只在该 App 的 PiP 正在运行但已隐藏时，在网速行末尾显示一个 `PiP`；
 - 设置改动立即生效。
 
 ### 安装
 
 1. jinsb → **Tweaks**：关闭内置的 **2nd**，以及其它来源的 **2nd Clock Fix** 插件，避免两个插件同时改时钟。要显示网速行，请保持内置 **NetHUD** 开启，布局选 **One line at the top**（普通 iPhone 上 Automatic 即为此布局）。
 2. jinsb → **Sources**：刷新源，安装 **2nd Plus**。
-3. 回到 **Tweaks**，打开 **2nd Plus**；`Network speed` 默认是 `Third line`。如果用网速行，建议关闭 **NetHUD Adaptive**（网速文字已经在状态栏标签里，不再需要它的取色轮询）。
+3. 回到 **Tweaks**，打开 **2nd Plus**；`Network speed` 默认是 `Third line`，`GlobalRefresh PiP` 默认是 `Hidden only`。如果用网速行，建议关闭 **NetHUD Adaptive**（网速文字已经在状态栏标签里，不再需要它的取色轮询）。如果以前装过临时诊断插件 **PiP Probe**，请把它卸载/关闭，正式功能已并入 2nd Plus。
 4. 内置 2nd 的开关只决定“下次 Inject 启动哪些插件”。因此请**完全关闭 jinsb 再重新打开并 Inject**，让内置 2nd 不再运行，同时加载 2nd Plus。
 
 启动后状态栏时钟下方会显示：
@@ -77,10 +77,10 @@ VPN connected: 4G/5G and Wi-Fi icons green
 ```
 11:09
 12/31 星期四 冬月廿三
-↑ 1.2 KB/s  ↓ 3.4 MB/s
+↑ 1.2 KB/s  ↓ 3.4 MB/s  PiP
 ```
 
-（上面只是 2026-12-31 的示例；农历日期由系统 `NSCalendarIdentifierChinese` 计算，第三行的速度来自内置 NetHUD。）
+（上面只是 2026-12-31 的示例；农历日期由系统 `NSCalendarIdentifierChinese` 计算，第三行的速度来自内置 NetHUD，`PiP` 只在 GlobalRefresh-PiP 的悬浮窗处于“运行中-已隐藏”时出现。）
 
 ### 设置
 
@@ -92,8 +92,9 @@ VPN connected: 4G/5G and Wi-Fi icons green
 | Date size | 8 | 日期和网速行的字号，5–16 |
 | Time weight | Semibold | 时间字重：Regular / Medium / Semibold / Bold |
 | Network speed | Third line | Off / Third line（日期下方第三行）/ Date line（追加到日期行） |
+| GlobalRefresh PiP | Hidden only | Off / Hidden only（只在 PiP 已隐藏时显示）/ Always（PiP 活跃就显示） |
 
-日期行和网速行的宽度有限，格式太长可能会挤到旁边的内容；可以缩短格式或调小 `Date size`。
+日期行和网速行的宽度有限，格式太长或加上 `PiP` 后可能会挤到旁边的内容；可以缩短格式或调小 `Date size`。
 
 ### 日期格式
 
@@ -151,13 +152,39 @@ VPN connected: 4G/5G and Wi-Fi icons green
 
 `Third line` 和 `Date line` 两种模式都可以在 `Date format` 中使用 `{netUp}`、`{netDown}`、`{netSpeed}`；如果已经用了网速行，通常不必再在日期格式里重复这些标记。
 
+### GlobalRefresh-PiP 指示
+
+给 **GlobalRefresh-PiP**（[Yoroin/GlobalRefresh-PiP](https://github.com/Yoroin/GlobalRefresh-PiP)）做一个状态栏小标记。它不会修改 GlobalRefresh App，也不读取 App 的私有存储；数据来自 SpringBoard 自己的 PiP 窗口：
+
+- 只识别 `com.yoroin.globalrefresh`（源码/自签版）和 `com.yoroin.globalrefresh.store`（App Store 版）的 PiP；
+- 通过 `SBPictureInPictureWindow` 的容器 `bundleIdentifier` 匹配 App，再读取 `PGPictureInPictureViewController` 的内容视图高度；
+- iOS 27.0.1 实测：运行中可见时高度约 55.67pt；隐藏时高度为 0，`SBPictureInPictureWindow` 也变为 hidden；
+- 隐藏判定使用内容高度 ≤ 0.2pt（2nd Plus 自己的阈值，不是 KVC 探测），`bundleIdentifier` 和各属性都先用 `respondsToSelector:` 检查，不调用 `valueForKey:`。
+
+`GlobalRefresh PiP` 三个选项：
+
+- `Off`：关闭检测，不显示 PiP 标记。
+- `Hidden only`（默认）：只在 GlobalRefresh 的 PiP 正在运行、但内容已隐藏时显示 `PiP`；悬浮窗正常可见时不显示。
+- `Always`：只要 GlobalRefresh 的 PiP 正在运行就显示。
+
+标记的显示位置：
+
+- 有网速行时附加在网速文字后面（第三行或日期行），例如 `↑ 1.2 KB/s  ↓ 3.4 MB/s  PiP`；
+- 没有网速文字时附加在日期行末尾；
+- 不新增第四行，不新建标签，不自定义颜色；它使用 2nd Plus 现有状态栏标签的字体和颜色。
+
+其他 App 的 PiP 不会触发这个标记。GlobalRefresh 的 PiP 关闭后，窗口消失，标记也会消失。支持状态变化的日志为 `2nd Plus: GlobalRefresh PiP hidden`、`visible` 或 `stopped`。
+
+如果之前安装过诊断插件 **PiP Probe**，升级后请把它关闭或卸载；它的数据只用于验证本条实现，现在正式检测已经并入 2nd Plus。
+
 ### 工作原理
 
-- 移植自内置 2nd 的 `STUIStatusBarStringView` hook：识别系统写入的时钟文字，改成两行或三行 attributed string；每秒检查时间/日期/网速变化并刷新已跟踪的时钟视图。
+- 移植自内置 2nd 的 `STUIStatusBarStringView` hook：识别系统写入的时钟文字，改成两行或三行 attributed string；每秒检查时间/日期/网速/PiP 状态变化并刷新已跟踪的时钟视图。
 - 日期/时间字符串在 jinsb app 内用本地 `NSDateFormatter` 生成；农历用本地 `NSCalendar`（identifier `chinese`）计算；最后在 SpringBoard 侧创建 `NSMutableAttributedString` 并设置给状态栏标签。
 - 中文星期和农历标记在 NSDateFormatter 格式化前先替换成占位符，格式化后再填回，所以不会和 Unicode 模式里的字母冲突。
 - 系统套用状态栏样式时会传入 `textColor`；2nd Plus 只取这个颜色并重建自己的字串，跳过系统对整段文字统一加大的字体，这样三行文字会随浅色/深色页面更新颜色而不会改变字号。
 - 网速数据来自查找内置 NetHUD 的经典悬浮 `UILabel`（窗口层级 100000000）：启动后前几秒每秒查找，之后每 5 秒查找一次，30 秒仍找不到就停止并写一条日志，避免内置 NetHUD 关闭时一直扫描窗口。找到后每秒读取它的文字，并隐藏该悬浮标签。
+- PiP 状态每 1 秒检查一次：枚举 `SBPictureInPictureWindow`，读取负责的 `bundleIdentifier` 和 PiP 内容视图高度；只对上述两个 bundle ID 生效。没有额外 hook、没有独立窗口，也没有 KVC；所有远程调用都先经过 `respondsToSelector:` 检查。
 - 关闭插件时会还原之前修改的 `numberOfLines` 和 `textAlignment`，并恢复内置 NetHUD 悬浮标签。
 
 注意：内置 2nd 和本插件不能同时运行；本插件只负责时钟文字，不修改系统时间或日期设置。
@@ -217,42 +244,10 @@ NetHUD Adaptive: following the visible status bar
 
 ---
 
-## PiP Probe（临时诊断）
-
-这是为 **GlobalRefresh-PiP** 的悬浮窗状态指示做的临时诊断插件，不属于最终功能，也不会在状态栏显示内容。
-
-> **重要：请使用 PiP Probe 1.0.1。** 1.0.0 在 PiP 窗口出现时会用 `valueForKey:` 探测私有字段；iOS 27 上不存在的 key 会抛出 `NSUnknownKeyException`，而该异常在 SpringBoard 侧没有被捕获，导致 SpringBoard 崩溃注销（之后 jinsb 也会因 remote 调用卡住被 watchdog 结束）。1.0.1 已移除所有 KVC，只读取 `respondsToSelector:` 确认存在的方法。升级前请先在 jinsb 里关闭/停用旧版 PiP Probe，避免测试时再次触发。
-
-GlobalRefresh 的“运行中-已隐藏”是它自己的 PiP 控制器状态 + 悬浮窗高度（约 0.1pt）得出的；它的组件版状态存在共享钥匙串里，jinsb 插件没有相应权限。最合理的数据源是 SpringBoard 自己的 PiP 窗口。这个探测插件只记录这些窗口实际暴露的字段，用来确认正式实现该怎么判断：
-
-- `SBPictureInPictureWindow` / `SBPIPContainerViewController` 是否存在；
-- `rootViewController.bundleIdentifier` 是否能区分 App Store 版（`com.yoroin.globalrefresh.store`）和自签源码版（`com.yoroin.globalrefresh`）；
-- 在“运行中”和“运行中-已隐藏”两种状态下，窗口 frame、容器视图和 contentViewController 视图的高度分别是多少；
-- 窗口的 hidden / alpha / stashed 状态。
-
-### 使用步骤
-
-1. 在 jinsb → **Sources** 刷新并更新到 **PiP Probe 1.0.1**（不要继续使用 1.0.0），在 **Tweaks** 里打开它。
-2. 完全关闭 jinsb，重新打开并 Inject。
-3. 打开 GlobalRefresh：
-   - 先让悬浮窗正常可见（“运行中”），保持 4–5 秒；
-   - 再点“一键 0.1pt”使其隐藏（“运行中-已隐藏”），保持 4–5 秒；
-   - 最后关闭悬浮窗，保持 4–5 秒。
-4. 导出 jinsb 日志，把其中以 `PiP Probe` 开头的行发给我。正常会有类似：
-
-```
-PiP Probe: change #1 | windows=1 | target=1 | SBPictureInPictureWindow=loaded
-PiP Probe: {"bundle":"com.yoroin.globalrefresh","target":true,...,"contentBounds":[0,0,300,0.1],...}
-```
-
-日志里只包含 PiP 窗口和视图的尺寸、bundle ID、进程 ID、状态等，不包含 App 的页面或内容。确认字段后，正式功能会做成 2nd Plus 第三行末尾的一个小 PiP 标记（默认只在隐藏时显示），届时可以禁用/卸载这个诊断插件。
-
----
-
 ## 要求
 
 - jinsb（iOS 27.0–27.2.1）。
-- 所有插件都是纯 jinsb JS 脚本，不是传统 Cydia / Sileo deb，也无需重新编译 jinsb；NetHUD Adaptive 和 2nd Plus 的网速行都需要保留内置 NetHUD 运行。PiP Probe 只是临时诊断。
+- 所有插件都是纯 jinsb JS 脚本，不是传统 Cydia / Sileo deb，也无需重新编译 jinsb；NetHUD Adaptive 和 2nd Plus 的网速行都需要保留内置 NetHUD 运行。2nd Plus 的 GlobalRefresh PiP 指示需要 GlobalRefresh-PiP 的 PiP 正在运行。
 - 使用 SpringBoard / SystemStatusUI / UIKit 的私有类；不同 iOS 版本如果改了类名或实现，需要根据 jinsb 日志调整。
 
 ## 目录
@@ -262,9 +257,8 @@ source/                         jinsb 源工程
   source.json
   icon.png
   tweaks/VPNIndicator/          VPN 状态栏着色插件
-  tweaks/SecondPlus/            2nd Plus 时钟 + 日期 + 农历 / 可选网速行插件
+  tweaks/SecondPlus/            2nd Plus 时钟 + 日期 + 农历 / 可选网速行与 GlobalRefresh-PiP 指示
   tweaks/NetHUDAdaptive/        NetHUD 颜色自适应插件
-  tweaks/PiPProbe/              临时 PiP 窗口诊断插件（拿到日志后会替换）
 docs/                           make_source.py 生成的静态源，GitHub Pages 从这里发布
   repo.json
   packages/
@@ -272,7 +266,6 @@ docs/                           make_source.py 生成的静态源，GitHub Pages
 tests/tweak.test.mjs            VPNIndicator 的 Node 模拟测试
 tests/secondplus.test.mjs       2nd Plus 的 Node 模拟测试
 tests/nethudadaptive.test.mjs   NetHUD Adaptive 的 Node 模拟测试
-tests/pipprobe.test.mjs         PiP Probe 的 Node 模拟测试
 ```
 
 `docs/` 由 jinsb 自带的 `tools/make_source.py` 生成，不要直接手改。
@@ -283,11 +276,10 @@ tests/pipprobe.test.mjs         PiP Probe 的 Node 模拟测试
 node tests/tweak.test.mjs
 node tests/secondplus.test.mjs
 node tests/nethudadaptive.test.mjs
-node tests/pipprobe.test.mjs
 python3 /path/to/jinsb/tools/make_source.py source -o docs
 ```
 
-测试只模拟了 jinsb 的脚本运行时以及用到的 Foundation/UIKit 接口，覆盖 hook 返回值语义、中文星期/农历/网速标记替换、网速数据读取与内置 NetHUD 悬浮标签隐藏、第三行/日期行/关闭切换、状态栏选择与颜色切换、PiP 窗口字段记录与 bundle 匹配、失败回退、设置修改与开关切换；它们不能替代 iOS 27 真机验证。
+测试只模拟了 jinsb 的脚本运行时以及用到的 Foundation/UIKit 接口，覆盖 hook 返回值语义、中文星期/农历/网速标记替换、网速数据读取与内置 NetHUD 悬浮标签隐藏、第三行/日期行/关闭切换、状态栏选择与颜色切换、GlobalRefresh-PiP 隐藏检测与 bundle 过滤、失败回退、设置修改与开关切换；它们不能替代 iOS 27 真机验证。
 
 ## 排错
 
@@ -295,15 +287,15 @@ jinsb 日志里：
 
 - VPNIndicator 搜索 `VPNIndicator` / `VPN state` / `VPN connected`。
 - NetHUD Adaptive 搜索 `NetHUD Adaptive`：正常有 `ready`、`found the built-in NetHUD readout` 和 `following the visible status bar`。
-- PiP Probe 搜索 `PiP Probe`：只有安装并打开诊断插件时才会有日志。
 - 2nd Plus 搜索 `2nd Plus`，启动时正常会有一行：
 
 ```
 2nd Plus: ready | dateFormat=M/d {weekday} {lunarShort} | network=Third line
 2nd Plus: using the built-in NetHUD as the speed source
+2nd Plus: GlobalRefresh PiP hidden
 ```
 
-如果看到 `2nd Plus: clock view not found yet`，或时钟出现两套文字，检查是否还在运行内置 2nd 或其他 2nd Clock Fix 插件。如果 Network speed 不是 Off 却看不到速度行，检查内置 NetHUD 是否开启、布局是否为“一条线在顶部”；日志里正常应有 `using the built-in NetHUD as the speed source`，找不到时 30 秒后会提示。若 GitHub Pages 暂时未就绪，可先用 raw 地址：
+如果看到 `2nd Plus: clock view not found yet`，或时钟出现两套文字，检查是否还在运行内置 2nd 或其他 2nd Clock Fix 插件。如果 Network speed 不是 Off 却看不到速度行，检查内置 NetHUD 是否开启、布局是否为“一条线在顶部”；日志里正常应有 `using the built-in NetHUD as the speed source`，找不到时 30 秒后会提示。`GlobalRefresh PiP hidden/visible/stopped` 是 PiP 状态变化日志；没有 `PiP` 标记时检查 GlobalRefresh PiP 是否真正在运行、设置是否为 Off，以及它是否用了 GlobalRefresh-PiP 的上述两个 bundle ID。若 GitHub Pages 暂时未就绪，可先用 raw 地址：
 
 ```
 https://raw.githubusercontent.com/charlesqin7/jinsb-vpnindicator/main/docs
@@ -313,7 +305,7 @@ https://raw.githubusercontent.com/charlesqin7/jinsb-vpnindicator/main/docs
 
 [MIT](LICENSE)
 
-2nd Plus 是基于 [34306/jinsb](https://github.com/34306/jinsb) 中 `tweak_sources/2nd` 的思路和逻辑做的独立 JavaScript 移植；网速行由内置 NetHUD 提供数据。
+2nd Plus 是基于 [34306/jinsb](https://github.com/34306/jinsb) 中 `tweak_sources/2nd` 的思路和逻辑做的独立 JavaScript 移植；网速行由内置 NetHUD 提供数据，GlobalRefresh-PiP 指示读取 SpringBoard 的 PiP 窗口。
 
 NetHUD Adaptive 针对 jinsb 内置 `NetHUD` 的颜色来源问题做了独立 JS 配套修正；测速代码仍由内置 NetHUD 提供。
 
@@ -322,8 +314,7 @@ NetHUD Adaptive 针对 jinsb 内置 `NetHUD` 的颜色来源问题做了独立 J
 **English:** A jinsb JS tweak source with three feature plugins plus a temporary diagnostic probe:
 
 - **VPNIndicator** — turns the 4G/5G network type label and the Wi-Fi icon green while a VPN is connected, leaving cellular signal bars untouched.
-- **2nd Plus** — a standalone script port of the built-in 2nd clock/date tweak with Chinese weekday and lunar-calendar tokens (`{weekday}`, `{lunar}`, `{lunarShort}`, …), plus the usual Unicode date patterns and an optional network-speed line (`{netUp}`, `{netDown}`, `{netSpeed}`) sourced from the built-in NetHUD. Keep the built-in NetHUD enabled in its one-line layout when Network speed is on; the 2nd Plus status-bar label is used and NetHUD's floating label is hidden. Disable the built-in 2nd and any other 2nd Clock Fix plugin before enabling it.
+- **2nd Plus** — a standalone script port of the built-in 2nd clock/date tweak with Chinese weekday and lunar-calendar tokens (`{weekday}`, `{lunar}`, `{lunarShort}`, …), plus the usual Unicode date patterns, an optional network-speed line (`{netUp}`, `{netDown}`, `{netSpeed}`) sourced from the built-in NetHUD, and an optional GlobalRefresh-PiP `PiP` marker while that app's PiP is hidden. Keep the built-in NetHUD enabled in its one-line layout when Network speed is on; the 2nd Plus status-bar label is used and NetHUD's floating label is hidden. Disable the built-in 2nd and any other 2nd Clock Fix plugin before enabling it.
 - **NetHUD Adaptive** — keeps the built-in NetHUD one-line readout legible by taking its colour from the status bar that is actually visible (light pages get dark text, dark pages get white text), with optional White/Black overrides. Keep the built-in NetHUD enabled in its one-line layout; this is a colour companion, not a speed replacement. Turn it off when using 2nd Plus's Network speed line.
-- **PiP Probe** — a temporary diagnostic plugin that only logs SpringBoard's `SBPictureInPictureWindow` data for confirming GlobalRefresh-PiP's hidden/running state. It does not draw anything and is meant to be removed after validation.
 
 Add `https://charlesqin7.github.io/jinsb-vpnindicator` in jinsb's Sources tab. Pure JavaScript; no compiled binary.
